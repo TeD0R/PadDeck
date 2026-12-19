@@ -58,7 +58,7 @@ namespace PadDeck
             D("play",        "Play/Pause",          100, Mode.Toggle, Kind.Bool, 0, 0, 1);
             D("cue",         "Cue",                 206, Mode.Hold,   Kind.Bool, 0, 0, 1);
             D("sync",        "Sync",                125, Mode.Toggle, Kind.Bool, 0, 0, 1);
-            D("loop",        "Loop on/off",         202, Mode.Toggle, Kind.Bool, 0, 0, 1);
+            D("loopOff",     "Loop off",            202, Mode.Direct, Kind.Bool, 0, 0, 1);
             D("loopBigger",  "Loop size bigger",   2196, Mode.Inc,    Kind.Int, 0, 0, 10);
             D("loopSmaller", "Loop size smaller",  2196, Mode.Dec,    Kind.Int, 0, 0, 10);
             D("keylock",     "Keylock",             400, Mode.Toggle, Kind.Bool, 0, 0, 1);
@@ -79,6 +79,8 @@ namespace PadDeck
             // New deck actions go at the end, so the notes above keep their numbers.
             D("start",        "Play (never pauses)",  100, Mode.Direct, Kind.Bool, 1, 0, 1);
             D("cup",          "CUP: jump to cue and play, leaves the cue where it is", 204, Mode.Hold, Kind.Bool, 0, 0, 1);
+            // Loop Set makes a loop of the deck's current size; "Loop Active On" (202) alone only arms one.
+            D("loopSet",      "Loop on, at the deck's loop size", 2192, Mode.Hold, Kind.Bool, 0, 0, 1);
 
             G("trackUp",     "Browser: previous track", 3200, Mode.Dec, Kind.Int, 0, -128, 128);
             G("trackDown",   "Browser: next track",     3200, Mode.Inc, Kind.Int, 0, -128, 128);

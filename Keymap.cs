@@ -46,7 +46,7 @@ namespace PadDeck
             K(Ctx.Deck, Btn.A,     "play",        "Play / pause");
             K(Ctx.Deck, Btn.B,     "cue",         "Cue (held)");
             K(Ctx.Deck, Btn.X,     "sync",        "Sync on / off");
-            K(Ctx.Deck, Btn.Y,     "loop",        "Loop on / off");
+            K(Ctx.Deck, Btn.Y,     "@loop",       "Loop on / off at the deck's loop size (press twice if Traktor already ended it)");
             K(Ctx.Deck, Btn.Up,    "loopBigger",  "Loop size x2");
             K(Ctx.Deck, Btn.Down,  "loopSmaller", "Loop size /2");
             K(Ctx.Deck, Btn.Left,  "@jumpBack",   "Beat jump back");

@@ -31,6 +31,7 @@ pad -> Host loop (Windows.cs: XInput + Devices.cs Raw Input  |  portable/Host.cs
   while held.
 - Nothing comes back from Traktor, so PadDeck never knows if a deck is playing. Where the result must be certain,
   use a Direct command, not a toggle.
+- "Loop Active On" (202) only lights the loop button and makes no loop. "Loop Set" (2192) makes one at the deck's size.
 
 ## Be careful with
 

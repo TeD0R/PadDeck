@@ -173,7 +173,7 @@ namespace PadDeck
         static void DeckButtons()
         {
             var plain = new Dictionary<int, string> {
-                { Btn.A, "play" }, { Btn.B, "cue" }, { Btn.X, "sync" }, { Btn.Y, "loop" },
+                { Btn.A, "play" }, { Btn.B, "cue" }, { Btn.X, "sync" },
                 { Btn.Up, "loopBigger" }, { Btn.Down, "loopSmaller" }, { Btn.Left, "jumpBack4" }, { Btn.Right, "jumpFwd4" },
                 { Btn.RB, "flux" }, { Btn.L3, "keylock" }, { Btn.R3, "master" } };
             var shifted = new Dictionary<int, string> { { Btn.Up, "loopMoveFwd" }, { Btn.Down, "loopMoveBack" } };
@@ -189,6 +189,8 @@ namespace PadDeck
                     Click(m, Btn.L3);
                     foreach (var kv in plain)
                         Check(deck + " " + kv.Value, Click(m, kv.Key), "+" + deck + ":" + kv.Value + " -" + deck + ":" + kv.Value);
+                    foreach (var k in new[] { "loopSet", "loopOff", "loopSet" })     // Y: on, off, on
+                        Check(deck + " Y sends " + k, Click(m, Btn.Y), "+" + deck + ":" + k + " -" + deck + ":" + k);
                     Step(m, P(Btn.LB));
                     foreach (var kv in shifted)
                         Check(deck + " shift " + kv.Value, Step(m, P(Btn.LB | kv.Key)) + " " + Step(m, P(Btn.LB)), "+" + deck + ":" + kv.Value + " -" + deck + ":" + kv.Value);
@@ -233,6 +235,7 @@ namespace PadDeck
                     }
                     Click(m, bottom ? Btn.View : Btn.Menu);
                     Check(deck + " other deck keeps 4", Count(Click(m, Btn.Right), "+" + (isRight ? (bottom ? "B" : "D") : (bottom ? "A" : "C")) + ":jumpFwd4"), 1);
+                    Check(deck + " other deck has its own loop", Count(Click(m, Btn.Y), "+" + (isRight ? (bottom ? "B" : "D") : (bottom ? "A" : "C")) + ":loopSet"), 1);
                 }
             Fresh();
             Step(left, P(Btn.LB | Btn.B));
@@ -294,6 +297,14 @@ namespace PadDeck
 
         static void Browser()
         {
+            Fresh();
+            Click(left, Btn.Y);
+            Click(left, Btn.Share); Click(left, Btn.Share);
+            Check("browsing keeps the loop state", Click(left, Btn.Y), "+A:loopOff -A:loopOff");
+            Click(left, Btn.Y);
+            Click(left, Btn.Share); Click(left, Btn.A);
+            Check("loading a track forgets its loop", Click(left, Btn.Y), "+A:loopSet -A:loopSet");
+
             Fresh();
             var s = Click(left, Btn.Share);
             Check("share enters and maximizes", Count(s, "+maximize") + "," + (hub.BrowserOwner == left), "1,True");

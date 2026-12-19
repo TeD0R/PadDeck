@@ -22,7 +22,7 @@
 - [ ] A: Play / pause
 - [ ] B: Cue (held)
 - [ ] X: Sync on / off
-- [ ] Y: Loop on / off
+- [ ] Y: Loop on / off at the deck's loop size (press twice if Traktor already ended it)
 - [ ] D-pad up: Loop size x2
 - [ ] D-pad down: Loop size /2
 - [ ] D-pad left: Beat jump back
@@ -46,7 +46,7 @@
 - [ ] A: Play / pause
 - [ ] B: Cue (held)
 - [ ] X: Sync on / off
-- [ ] Y: Loop on / off
+- [ ] Y: Loop on / off at the deck's loop size (press twice if Traktor already ended it)
 - [ ] D-pad up: Loop size x2
 - [ ] D-pad down: Loop size /2
 - [ ] D-pad left: Beat jump back
@@ -70,7 +70,7 @@
 - [ ] A: Play / pause
 - [ ] B: Cue (held)
 - [ ] X: Sync on / off
-- [ ] Y: Loop on / off
+- [ ] Y: Loop on / off at the deck's loop size (press twice if Traktor already ended it)
 - [ ] D-pad up: Loop size x2
 - [ ] D-pad down: Loop size /2
 - [ ] D-pad left: Beat jump back
@@ -94,7 +94,7 @@
 - [ ] A: Play / pause
 - [ ] B: Cue (held)
 - [ ] X: Sync on / off
-- [ ] Y: Loop on / off
+- [ ] Y: Loop on / off at the deck's loop size (press twice if Traktor already ended it)
 - [ ] D-pad up: Loop size x2
 - [ ] D-pad down: Loop size /2
 - [ ] D-pad left: Beat jump back

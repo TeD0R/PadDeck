@@ -61,6 +61,7 @@ namespace PadDeck
 
         readonly Dictionary<string, Mapper> parked = new Dictionary<string, Mapper>();
         readonly int[] jump = { 2, 2, 2, 2 };                            // per deck, index into Actions.JumpSizes
+        readonly bool[] looped = new bool[4];                            // per deck, what Y last asked for
         int focus = -1;
 
         public Hub(ISink sink) { Sink = sink; }
@@ -207,6 +208,15 @@ namespace PadDeck
             jump[deck] = Math.Max(0, Math.Min(Actions.JumpSizes.Length - 1, jump[deck] + delta));
             Log("Deck " + "ABCD"[deck] + " beat jump: " + JumpSize(deck));
         }
+
+        // Traktor does not say whether a deck is looping, so this remembers what was last asked for.
+        public string NextLoop(int deck)
+        {
+            looped[deck] = !looped[deck];
+            return looped[deck] ? "loopSet" : "loopOff";
+        }
+
+        public void ForgetLoop(int deck) { looped[deck] = false; }   // a new track starts without one
 
         public void ReleaseAll() { foreach (var p in Pads) p.ReleaseAll(); }
 
@@ -462,6 +472,7 @@ namespace PadDeck
                 case "@sizeDown": hub.Resize(Deck, -1); break;
                 case "@sizeUp": hub.Resize(Deck, 1); break;
                 case "@cuePlay": CuePlay(now); break;
+                case "@loop": Press(input, hub.NextLoop(Deck)); break;
                 case "hotcue1": case "hotcue3": case "hotcue4": HotcuePlay(b.Action, now); break;
                 case "@load": Load(Deck); break;
                 case "@loadOther": Load(Deck ^ 1); break;       // same row, other side
@@ -477,6 +488,7 @@ namespace PadDeck
             int ch = Actions.FirstDeckChannel + deck, note = Actions.Get("load").Note;
             hub.On(ch, note);
             hub.Off(ch, note);
+            hub.ForgetLoop(deck);
             hub.SetOwner(null);
         }
 
