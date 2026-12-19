@@ -27,7 +27,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-22.04, ubuntu-24.04, macos-15-intel, macos-latest]
+        os: [ubuntu-latest, macos-15-intel, macos-latest]
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v5
@@ -48,18 +48,25 @@ jobs:
           sleep 3
           swift tools/midi-listen.swift
           kill $sender
+
+  # GitHub's Linux kernels lack the ALSA sequencer, so boot Ubuntu's own kernel in a small VM.
+  linux-midi:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: 10.0.x
+      - run: dotnet build -c Release portable/PadDeck.csproj
       - name: MIDI port, end to end (Linux)
-        if: runner.os == 'Linux'
         run: |
           sudo apt-get update
-          sudo apt-get install -y alsa-utils
-          sudo modprobe snd-seq || sudo apt-get install -y "linux-modules-extra-$(uname -r)"
-          sudo modprobe snd-seq
-          sudo chmod a+rw /dev/snd/seq
-          dotnet portable/bin/Release/net10.0/PadDeck.dll --send-test --seconds 20 &
-          sender=$!
-          sleep 4
-          timeout -s INT 5 stdbuf -oL aseqdump -p PadDeck > heard.txt || true
-          head -20 heard.txt
-          grep -q "Note on  *0, note 0, velocity 1" heard.txt
-          kill $sender
+          sudo apt-get install -y alsa-utils qemu-system-x86 virtme-ng linux-image-generic
+          kernel=$(ls /boot/vmlinuz-*-generic | sort -V | tail -1)
+          sudo apt-get install -y "linux-modules-extra-${kernel#/boot/vmlinuz-}"
+          sudo chmod a+r "$kernel"
+          sudo chmod a+rw /dev/kvm
+          dotnet_dir=$(dirname "$(readlink -f "$(command -v dotnet)")")
+          guest="cd $PWD && HOME=/tmp DOTNET_ROOT=$dotnet_dir PATH=$dotnet_dir:\$PATH tools/midi-test-linux.sh"
+          script -q -e -c "vng --run $kernel --user root --exec '$guest'" /dev/null | tee vm.log
+          grep -q MIDI-OK vm.log
