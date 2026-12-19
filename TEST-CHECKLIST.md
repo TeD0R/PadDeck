@@ -21,7 +21,7 @@
 - [ ] 1 short buzz, and deck focus moves to this deck
 - [ ] A: Play / pause
 - [ ] B: Cue (held)
-- [ ] X: Sync on / off
+- [ ] X: Snap the beats to the tempo master (also turns Sync on)
 - [ ] Y: Loop on / off at the deck's loop size (press twice if Traktor already ended it)
 - [ ] D-pad up: Loop size x2
 - [ ] D-pad down: Loop size /2
@@ -32,6 +32,7 @@
 - [ ] RT: Same as LT
 - [ ] Left stick click: Keylock on / off
 - [ ] Right stick click: Set tempo master
+- [ ] Left stick left/right: Flick: one beat back / forward (for when Sync lands on the wrong beat of the bar)
 - [ ] LB + A: Hot cue 1: jump there and keep playing
 - [ ] LB + B: Jump to the cue and keep playing (never moves the cue)
 - [ ] LB + X: Hot cue 3: jump there and keep playing
@@ -45,7 +46,7 @@
 - [ ] 2 short buzzes, and deck focus moves to this deck
 - [ ] A: Play / pause
 - [ ] B: Cue (held)
-- [ ] X: Sync on / off
+- [ ] X: Snap the beats to the tempo master (also turns Sync on)
 - [ ] Y: Loop on / off at the deck's loop size (press twice if Traktor already ended it)
 - [ ] D-pad up: Loop size x2
 - [ ] D-pad down: Loop size /2
@@ -56,6 +57,7 @@
 - [ ] RT: Same as LT
 - [ ] Left stick click: Keylock on / off
 - [ ] Right stick click: Set tempo master
+- [ ] Left stick left/right: Flick: one beat back / forward (for when Sync lands on the wrong beat of the bar)
 - [ ] LB + A: Hot cue 1: jump there and keep playing
 - [ ] LB + B: Jump to the cue and keep playing (never moves the cue)
 - [ ] LB + X: Hot cue 3: jump there and keep playing
@@ -69,7 +71,7 @@
 - [ ] 1 short buzz, and deck focus moves to this deck
 - [ ] A: Play / pause
 - [ ] B: Cue (held)
-- [ ] X: Sync on / off
+- [ ] X: Snap the beats to the tempo master (also turns Sync on)
 - [ ] Y: Loop on / off at the deck's loop size (press twice if Traktor already ended it)
 - [ ] D-pad up: Loop size x2
 - [ ] D-pad down: Loop size /2
@@ -80,6 +82,7 @@
 - [ ] RT: Same as LT
 - [ ] Left stick click: Keylock on / off
 - [ ] Right stick click: Set tempo master
+- [ ] Left stick left/right: Flick: one beat back / forward (for when Sync lands on the wrong beat of the bar)
 - [ ] LB + A: Hot cue 1: jump there and keep playing
 - [ ] LB + B: Jump to the cue and keep playing (never moves the cue)
 - [ ] LB + X: Hot cue 3: jump there and keep playing
@@ -93,7 +96,7 @@
 - [ ] 2 short buzzes, and deck focus moves to this deck
 - [ ] A: Play / pause
 - [ ] B: Cue (held)
-- [ ] X: Sync on / off
+- [ ] X: Snap the beats to the tempo master (also turns Sync on)
 - [ ] Y: Loop on / off at the deck's loop size (press twice if Traktor already ended it)
 - [ ] D-pad up: Loop size x2
 - [ ] D-pad down: Loop size /2
@@ -104,6 +107,7 @@
 - [ ] RT: Same as LT
 - [ ] Left stick click: Keylock on / off
 - [ ] Right stick click: Set tempo master
+- [ ] Left stick left/right: Flick: one beat back / forward (for when Sync lands on the wrong beat of the bar)
 - [ ] LB + A: Hot cue 1: jump there and keep playing
 - [ ] LB + B: Jump to the cue and keep playing (never moves the cue)
 - [ ] LB + X: Hot cue 3: jump there and keep playing

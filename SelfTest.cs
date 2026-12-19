@@ -88,6 +88,7 @@ namespace PadDeck
             OnePad();
             DeckButtons();
             Safety();
+            Flicks();
             Browser();
             Effects();
             Reconnect();
@@ -139,7 +140,7 @@ namespace PadDeck
                 Click(left, order[i]);
                 Check("one pad: buzz for " + decks[i], string.Join(",", buzzes.ToArray()), pulses[i]);
                 Check("one pad: play goes to " + decks[i], Count(Click(left, Btn.A), "+" + decks[i] + ":play"), 1);
-                Check("one pad: sync goes to " + decks[i], Count(Click(left, Btn.X), "+" + decks[i] + ":sync"), 1);
+                Check("one pad: sync goes to " + decks[i], Count(Click(left, Btn.X), "+" + decks[i] + ":phaseSync"), 1);
             }
 
             Click(left, Btn.View);
@@ -173,7 +174,7 @@ namespace PadDeck
         static void DeckButtons()
         {
             var plain = new Dictionary<int, string> {
-                { Btn.A, "play" }, { Btn.B, "cue" }, { Btn.X, "sync" },
+                { Btn.A, "play" }, { Btn.B, "cue" },
                 { Btn.Up, "loopBigger" }, { Btn.Down, "loopSmaller" }, { Btn.Left, "jumpBack4" }, { Btn.Right, "jumpFwd4" },
                 { Btn.RB, "flux" }, { Btn.L3, "keylock" }, { Btn.R3, "master" } };
             var shifted = new Dictionary<int, string> { { Btn.Up, "loopMoveFwd" }, { Btn.Down, "loopMoveBack" } };
@@ -189,6 +190,8 @@ namespace PadDeck
                     Click(m, Btn.L3);
                     foreach (var kv in plain)
                         Check(deck + " " + kv.Value, Click(m, kv.Key), "+" + deck + ":" + kv.Value + " -" + deck + ":" + kv.Value);
+                    Check(deck + " X turns sync on, then lines the beats up", Click(m, Btn.X),
+                        "+" + deck + ":syncOn -" + deck + ":syncOn +" + deck + ":phaseSync -" + deck + ":phaseSync");
                     foreach (var k in new[] { "loopSet", "loopOff", "loopSet" })     // Y: on, off, on
                         Check(deck + " Y sends " + k, Click(m, Btn.Y), "+" + deck + ":" + k + " -" + deck + ":" + k);
                     Step(m, P(Btn.LB));
@@ -295,6 +298,39 @@ namespace PadDeck
             Check("no chord when Share works", hub.BrowserOwner == null, true);
         }
 
+        static void Flicks()
+        {
+            var right1 = P(0, 0, 0, 32767, 0);
+            var left1 = P(0, 0, 0, -32768, 0);
+            Fresh();
+            Check("flick right: one beat on, once however long", Hold(left, right1, 500), "+A:jumpFwd1 -A:jumpFwd1");
+            Step(left, P());
+            Check("flick left: one beat back", Step(left, left1), "+A:jumpBack1 -A:jumpBack1");
+            Step(left, P());
+            Check("drift and half pushes do nothing", Step(left, P(0, 0, 0, 9000, 0)) + Step(left, P(0, 0, 0, 20000, 0)), "");
+            Check("nor does a mostly vertical push", Step(left, P(0, 0, 0, 25000, 32000)), "");
+            Step(left, P());
+            Check("the other pad moves its own deck", Count(Step(right, right1), "+B:jumpFwd1"), 1);
+
+            Fresh();
+            Step(left, right1);
+            Check("a held stick does not jump the next deck", Count(Step(left, P(Btn.Menu, 0, 0, 32767, 0)) + " " + Hold(left, right1, 200), "+C:jumpFwd1"), 0);
+
+            Fresh();
+            Click(left, Btn.Share);
+            Check("no flick in the browser", Step(left, right1), "");
+            Check("nor on leaving it with the stick held", Count(Step(left, P(Btn.Share, 0, 0, 32767, 0)) + " " + Hold(left, right1, 200), "+A:jumpFwd1"), 0);
+
+            Fresh();
+            Step(left, P(Btn.LB));
+            for (int i = 0; i < 2; i++) { Step(left, P(Btn.LB | Btn.Left)); Step(left, P(Btn.LB)); }   // jump size 1
+            Step(left, P());
+            Step(left, P(Btn.Right));
+            Check("no second note while the d-pad holds the same jump", Step(left, P(Btn.Right, 0, 0, 32767, 0)), "");
+            Step(left, P());
+            Check("nothing stuck", cap.Open.Count, 0);
+        }
+
         static void Browser()
         {
             Fresh();
@@ -303,7 +339,16 @@ namespace PadDeck
             Check("browsing keeps the loop state", Click(left, Btn.Y), "+A:loopOff -A:loopOff");
             Click(left, Btn.Y);
             Click(left, Btn.Share); Click(left, Btn.A);
-            Check("loading a track forgets its loop", Click(left, Btn.Y), "+A:loopSet -A:loopSet");
+            Check("loading a track forgets its loop", Click(left, Btn.Y), "+A:syncOn -A:syncOn +A:loopSet -A:loopSet");
+
+            Fresh();
+            Click(left, Btn.Menu);      // deck C, untouched so far
+            Check("LB alone sends nothing", Click(left, Btn.LB), "");
+            Check("first press on a deck turns sync on", Click(left, Btn.A), "+C:syncOn -C:syncOn +C:play -C:play");
+            Check("later presses leave sync alone", Click(left, Btn.A), "+C:play -C:play");
+            Click(left, Btn.Share);
+            Check("a loaded track gets sync at once", Count(Click(left, Btn.A), "+C:syncOn"), 1);
+            Check("and again on its first press", Click(left, Btn.A), "+C:syncOn -C:syncOn +C:play -C:play");
 
             Fresh();
             var s = Click(left, Btn.Share);
@@ -311,7 +356,7 @@ namespace PadDeck
             s = Click(right, Btn.Share);
             Check("other pad takes it, stays maximized", (hub.BrowserOwner == right) + "," + Count(s, "+maximize") + Count(s, "+restore"), "True,00");
             Check("first pad plays again", Count(Click(left, Btn.A), "+A:play"), 1);
-            Check("owner does not play", Count(Click(right, Btn.X), "+B:sync"), 0);
+            Check("owner does not play", Count(Click(right, Btn.X), "+B:phaseSync"), 0);
             s = Click(right, Btn.Share);
             Check("share leaves and restores", Count(s, "+restore") + "," + (hub.BrowserOwner == null), "1,True");
 
@@ -466,7 +511,8 @@ namespace PadDeck
                 if (random.Next(3) == 0) state[i].Buttons ^= bits[random.Next(bits.Length)];
                 if (random.Next(10) == 0) state[i].LT = (byte)(random.Next(2) == 0 ? 0 : random.Next(256));
                 if (random.Next(10) == 0) state[i].RT = (byte)(random.Next(2) == 0 ? 0 : random.Next(256));
-                if (random.Next(20) == 0) state[i].LY = (short)(random.Next(3) == 0 ? random.Next(-32768, 32767) : 0);
+                if (random.Next(20) == 0) state[i].LX = (short)(random.Next(3) == 0 ? random.Next(-32768, 32767) : 0);
+                if (random.Next(20) == 0) state[i].LY =(short)(random.Next(3) == 0 ? random.Next(-32768, 32767) : 0);
                 if (random.Next(30) == 0) state[i] = P();
                 Step(pads[i], state[i], random.Next(1, 200));
                 if (hub.BrowserOwner != null && !hub.Pads.Contains(hub.BrowserOwner)) badOwner++;

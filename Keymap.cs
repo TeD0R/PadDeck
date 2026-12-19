@@ -15,7 +15,7 @@ namespace PadDeck
                          LB = 0x0100, RB = 0x0200, Guide = 0x0400,
                          Share = 0x0800,          // filled in from Raw Input, XInput has no Share
                          A = 0x1000, B = 0x2000, X = 0x4000, Y = 0x8000,
-                         LT = 0x10000, RT = 0x20000, Stick = 0x40000;   // analog
+                         LT = 0x10000, RT = 0x20000, Stick = 0x40000, StickX = 0x80000;   // analog
 
         public static readonly int[] Digital = { A, B, X, Y, Up, Down, Left, Right, LB, RB, L3, R3 };
     }
@@ -45,7 +45,7 @@ namespace PadDeck
 
             K(Ctx.Deck, Btn.A,     "play",        "Play / pause");
             K(Ctx.Deck, Btn.B,     "cue",         "Cue (held)");
-            K(Ctx.Deck, Btn.X,     "sync",        "Sync on / off");
+            K(Ctx.Deck, Btn.X,     "@sync",       "Snap the beats to the tempo master (also turns Sync on)");
             K(Ctx.Deck, Btn.Y,     "@loop",       "Loop on / off at the deck's loop size (press twice if Traktor already ended it)");
             K(Ctx.Deck, Btn.Up,    "loopBigger",  "Loop size x2");
             K(Ctx.Deck, Btn.Down,  "loopSmaller", "Loop size /2");
@@ -57,6 +57,7 @@ namespace PadDeck
             K(Ctx.Deck, Btn.RT,    "@fx",         "Same as LT");
             K(Ctx.Deck, Btn.L3,    "keylock",     "Keylock on / off");
             K(Ctx.Deck, Btn.R3,    "master",      "Set tempo master");
+            K(Ctx.Deck, Btn.StickX, "@nudge",     "Flick: one beat back / forward (for when Sync lands on the wrong beat of the bar)");
 
             K(Ctx.Shift, Btn.A,     "hotcue1",      "Hot cue 1: jump there and keep playing");
             K(Ctx.Shift, Btn.B,     "@cuePlay",     "Jump to the cue and keep playing (never moves the cue)");
@@ -114,6 +115,7 @@ namespace PadDeck
                 case Btn.L3: return "Left stick click";
                 case Btn.R3: return "Right stick click";
                 case Btn.Stick: return "Left stick up/down";
+                case Btn.StickX: return "Left stick left/right";
                 case Btn.View: return "View";
                 case Btn.Menu: return "Menu";
                 case Btn.Share: return "Share";
@@ -136,7 +138,8 @@ namespace PadDeck
             var s = new StringBuilder("# PadDeck cheat sheet\n\n(generated from Keymap.cs)\n\n"
                 + "**One pad: View = deck A, Menu = deck B** (LB + View = C, LB + Menu = D). Buzzes: A 1, B 2, C 3, D 4.\n\n"
                 + "Two pads: left pad = decks A / C, right pad = decks B / D, and View / Menu buzz 1 (top) or 2 (bottom).\n"
-                + "Sticks do nothing in deck mode.\n"
+                + "In deck mode the only stick control is a flick of the left stick to either side.\n"
+                + "Sync is on by default: loading from the pad, or your first button on a deck, switches it on.\n"
                 + "Without a Share button set up, press View + Menu together for browser mode.\n");
             Table(s, "Anytime", Ctx.Global);
             Table(s, "Deck mode", Ctx.Deck);

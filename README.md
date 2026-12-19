@@ -26,7 +26,7 @@ What has been tried, on Windows:
 |---|---|
 | One Xbox Series pad over Bluetooth | A second pad, side swapping, sleep and wake, USB |
 | Browser mode, scrolling, load | Folder tree, preview |
-| Play, cue, sync, CUP, hot cues, looping with Y | FX, Flux, tempo master, keylock, loop size and move, beat jump sizes |
+| Play, cue, CUP, hot cues, looping with Y, sync on by default and X to snap | FX, Flux, tempo master, keylock, loop size and move, beat jump sizes, the one-beat stick flick |
 
 The right-hand column passes the self-test, which proves what is sent, not what Traktor does with it.
 Reports either way are very welcome.

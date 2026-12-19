@@ -5,7 +5,8 @@
 **One pad: View = deck A, Menu = deck B** (LB + View = C, LB + Menu = D). Buzzes: A 1, B 2, C 3, D 4.
 
 Two pads: left pad = decks A / C, right pad = decks B / D, and View / Menu buzz 1 (top) or 2 (bottom).
-Sticks do nothing in deck mode.
+In deck mode the only stick control is a flick of the left stick to either side.
+Sync is on by default: loading from the pad, or your first button on a deck, switches it on.
 Without a Share button set up, press View + Menu together for browser mode.
 
 ## Anytime
@@ -23,7 +24,7 @@ Without a Share button set up, press View + Menu together for browser mode.
 |---|---|
 | A | Play / pause |
 | B | Cue (held) |
-| X | Sync on / off |
+| X | Snap the beats to the tempo master (also turns Sync on) |
 | Y | Loop on / off at the deck's loop size (press twice if Traktor already ended it) |
 | D-pad up | Loop size x2 |
 | D-pad down | Loop size /2 |
@@ -35,6 +36,7 @@ Without a Share button set up, press View + Menu together for browser mode.
 | RT | Same as LT |
 | Left stick click | Keylock on / off |
 | Right stick click | Set tempo master |
+| Left stick left/right | Flick: one beat back / forward (for when Sync lands on the wrong beat of the bar) |
 
 ## Shift (hold LB)
 

@@ -62,6 +62,7 @@ namespace PadDeck
         readonly Dictionary<string, Mapper> parked = new Dictionary<string, Mapper>();
         readonly int[] jump = { 2, 2, 2, 2 };                            // per deck, index into Actions.JumpSizes
         readonly bool[] looped = new bool[4];                            // per deck, what Y last asked for
+        readonly bool[] synced = new bool[4];                            // per deck, switched on since its last load
         int focus = -1;
 
         public Hub(ISink sink) { Sink = sink; }
@@ -216,7 +217,30 @@ namespace PadDeck
             return looped[deck] ? "loopSet" : "loopOff";
         }
 
-        public void ForgetLoop(int deck) { looped[deck] = false; }   // a new track starts without one
+        void SyncOn(int deck)
+        {
+            int ch = Actions.FirstDeckChannel + deck, note = Actions.Get("syncOn").Note;
+            On(ch, note);
+            Off(ch, note);
+        }
+
+        // Sync is on by default: the first thing a pad does on a deck switches it on. Only the first,
+        // so that switching it off in Traktor is not undone by the next button.
+        public void SyncByDefault(int deck)
+        {
+            if (synced[deck]) return;
+            synced[deck] = true;
+            SyncOn(deck);
+        }
+
+        // A new track starts without a loop and with sync on. The first press asks for sync once more,
+        // in case Traktor was still loading.
+        public void Loaded(int deck)
+        {
+            looped[deck] = false;
+            synced[deck] = false;
+            SyncOn(deck);
+        }
 
         public void ReleaseAll() { foreach (var p in Pads) p.ReleaseAll(); }
 
@@ -253,6 +277,8 @@ namespace PadDeck
         int fxDeckChannel, fxAssignNote, fxUnitNote, fxCc, fxValue;
 
         readonly Axis stick = new Axis(5, 30);
+        const double FlickOn = 0.7, FlickRest = 0.35;   // a firm push, so a bumped stick does not jump the track
+        bool flickArmed;              // the stick has been back in the middle
         int repeatInput;
         long repeatAt, repeatSince;
 
@@ -347,6 +373,7 @@ namespace PadDeck
             fxWait = true;
             repeatInput = 0;
             stick.Disarm();
+            flickArmed = false;
         }
 
         public void Rearm() { primed = false; }      // after a reconnect
@@ -434,9 +461,26 @@ namespace PadDeck
             {
                 if ((pressed & input) == 0) continue;
                 var b = (shift ? Keymap.Find(Ctx.Shift, input) : null) ?? Keymap.Find(Ctx.Deck, input);
-                if (b != null) Run(b, input, now);
+                if (b == null || b.Action == "@shift") continue;
+                hub.SyncByDefault(Deck);
+                Run(b, input, now);
             }
             Fx(p);
+            Flick(p);
+        }
+
+        // One beat per flick of the stick: Sync matches beats, not bars, so it can land a beat out.
+        void Flick(PadInput p)
+        {
+            double x = p.LX / 32768.0, y = p.LY / 32768.0;
+            if (Math.Abs(x) < FlickRest) { flickArmed = true; return; }
+            if (!flickArmed || Math.Abs(x) < FlickOn || Math.Abs(x) <= Math.Abs(y)) return;
+            flickArmed = false;
+            var a = Actions.Get(x > 0 ? "jumpFwd1" : "jumpBack1");
+            foreach (var h in held.Values)
+                if (h[0] == Channel(a) && h[1] == a.Note) return;    // the d-pad is holding that same jump
+            hub.Focus(Deck);
+            Tap(a.Key);
         }
 
         void Browse(PadInput p, int pressed, long now, bool ltPressed, bool rtPressed)
@@ -473,6 +517,7 @@ namespace PadDeck
                 case "@sizeUp": hub.Resize(Deck, 1); break;
                 case "@cuePlay": CuePlay(now); break;
                 case "@loop": Press(input, hub.NextLoop(Deck)); break;
+                case "@sync": Tap("syncOn"); Press(input, "phaseSync"); break;
                 case "hotcue1": case "hotcue3": case "hotcue4": HotcuePlay(b.Action, now); break;
                 case "@load": Load(Deck); break;
                 case "@loadOther": Load(Deck ^ 1); break;       // same row, other side
@@ -488,7 +533,7 @@ namespace PadDeck
             int ch = Actions.FirstDeckChannel + deck, note = Actions.Get("load").Note;
             hub.On(ch, note);
             hub.Off(ch, note);
-            hub.ForgetLoop(deck);
+            hub.Loaded(deck);
             hub.SetOwner(null);
         }
 
