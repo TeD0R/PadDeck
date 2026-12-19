@@ -1,0 +1,9 @@
+# builds
+*.exe
+# local snapshots (may hold a copy of your Traktor settings)
+backup/
+# this machine's pads
+sides.txt
+share-button.txt
+probe/probe-*.txt
+*.log

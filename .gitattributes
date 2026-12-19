@@ -1,0 +1,2 @@
+# Keep files byte for byte: tools\build.ps1 compares the generated .tsi by hash.
+* -text
