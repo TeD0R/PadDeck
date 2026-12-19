@@ -9,7 +9,7 @@ sleep 5
 heard=$(mktemp)
 timeout -s INT 5 stdbuf -oL aseqdump -p PadDeck > "$heard" || true
 head -12 "$heard"
-kill $sender
+kill $sender 2>/dev/null || true
 grep -q "Note on  *0, note 0, velocity 1" "$heard"
 grep -q "Note off  *0, note 0" "$heard"
 echo MIDI-OK

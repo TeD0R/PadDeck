@@ -43,11 +43,12 @@ jobs:
       - name: MIDI port, end to end (macOS)
         if: runner.os == 'macOS'
         run: |
+          swiftc tools/midi-listen.swift -o "$RUNNER_TEMP/midi-listen"     # compile first: slow on Intel runners
           dotnet portable/bin/Release/net10.0/PadDeck.dll --send-test --seconds 60 &
           sender=$!
           sleep 3
-          swift tools/midi-listen.swift
-          kill $sender
+          "$RUNNER_TEMP/midi-listen"
+          kill $sender || true
 
   # GitHub's Linux kernels lack the ALSA sequencer, so boot Ubuntu's own kernel in a small VM.
   linux-midi:
