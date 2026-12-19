@@ -251,16 +251,19 @@ namespace PadDeck
         // Proves the MIDI port works without a pad or a mapping: channel 1 is mapped to nothing.
         static void SendTest(IMidiPort midi, string port, int seconds)
         {
-            if (!midi.Open(port)) { Console.WriteLine(midi.Waiting(port)); Environment.ExitCode = 1; return; }
+            if (!midi.Open(port)) throw new Exception(midi.Waiting(port));
             Console.WriteLine("Port '" + port + "' is open. Sending a test note on channel 1 twice a second for " + seconds + " s.");
             long end = clock.ElapsedMilliseconds + seconds * 1000L;
+            int failed = 0;
             while (Program.Running && clock.ElapsedMilliseconds < end)
             {
-                midi.Send(0x90, 0, 1);
-                midi.Send(0x80, 0, 0);
+                bool sent = midi.Send(0x90, 0, 1);
+                sent &= midi.Send(0x80, 0, 0);
+                if (!sent && failed++ == 0) Console.WriteLine("Sending a MIDI message failed.");
                 Thread.Sleep(500);
             }
             midi.Close();
+            if (failed > 0) throw new Exception(failed + " test notes could not be sent.");
         }
     }
 }

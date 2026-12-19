@@ -27,7 +27,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-24.04, macos-15-intel, macos-latest]
+        os: [ubuntu-22.04, ubuntu-24.04, macos-15-intel, macos-latest]
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v5
@@ -52,7 +52,8 @@ jobs:
         if: runner.os == 'Linux'
         run: |
           sudo apt-get update
-          sudo apt-get install -y alsa-utils "linux-modules-extra-$(uname -r)"
+          sudo apt-get install -y alsa-utils
+          sudo modprobe snd-seq || sudo apt-get install -y "linux-modules-extra-$(uname -r)"
           sudo modprobe snd-seq
           sudo chmod a+rw /dev/snd/seq
           dotnet portable/bin/Release/net10.0/PadDeck.dll --send-test --seconds 20 &
