@@ -8,14 +8,16 @@ PadDeck turns Xbox controllers into deck controllers for Traktor Pro 4, which ca
 ## Architecture
 
 ```
-pad -> Program loop (XInput; Devices.cs: Raw Input for pad identity and Share)
+pad -> Host loop (Windows.cs: XInput + Devices.cs Raw Input  |  portable/Host.cs: SDL3)
     -> Hub/Mapper (Mapper.cs) <- Keymap.cs
     -> MIDI -> virtual port "PadDeck" -> Traktor device "PadDeck" (PadDeck.tsi)
 ```
 
+- Root `.cs` files are compiled by both builds (except `Windows.cs`, `Devices.cs`) and must stay C# 5.
+
 - `Keymap.cs` is the one table of control -> action. An action is either a key in the `Actions` table (note held
   while the button is held) or an `@name`/special case handled in `Mapper.Run`.
-- `Actions` in `PadDeck.cs` pairs each key with a Traktor command ID. Both the MIDI sender and `Tsi.Build` come from it.
+- `Actions` in `Actions.cs` pairs each key with a Traktor command ID. Both the MIDI sender and `Tsi.Build` come from it.
 - Channels 9-12 are decks A-D, 13 is global/browser.
 - With one pad, View/Menu pick deck A/B. Once two pads have been connected together, they pick the top/bottom deck
   on each pad's own side.

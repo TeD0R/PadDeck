@@ -14,7 +14,13 @@ Traktor cannot read gamepads itself. PadDeck reads them and sends MIDI, and ship
 
 ## Status
 
-Early and young. **Windows** is the only supported system so far; macOS and Linux are being worked on.
+| System | State |
+|---|---|
+| Windows | Working with a real pad and Traktor |
+| macOS | **Experimental:** builds and passes CI, not yet tried with a pad or Traktor |
+| Linux | **Experimental:** builds and passes CI, not yet tried with a pad. Traktor does not run on Linux, and there is no [Mixxx](https://mixxx.org) mapping yet |
+
+What has been tried, on Windows:
 
 | Tried with a real pad and Traktor | Not yet tried |
 |---|---|
@@ -39,6 +45,29 @@ and an Xbox pad. Building needs nothing extra: it uses the C# compiler that ship
    (left = 1 long buzz, right = 2). Sides are remembered in `sides.txt`.
 
 Keep your other MIDI controllers on their own In/Out ports, not "All Ports".
+
+## Setup (macOS and Linux, experimental)
+
+You need the [.NET SDK](https://dotnet.microsoft.com/download) 10 or newer. SDL comes with the build, and
+PadDeck creates the "PadDeck" MIDI port itself, so there is no loopMIDI step.
+
+```sh
+git clone https://github.com/TeD0R/PadDeck.git && cd PadDeck
+./run.sh --selftest
+./run.sh --list-pads      # is the pad seen? Share and Xbox buttons?
+./run.sh --dry-run        # press buttons: it prints what each one sends
+./run.sh                  # the real thing
+```
+
+- **macOS with Traktor:** start PadDeck first, then Traktor, and import `PadDeck.tsi` as above (In-Port PadDeck).
+  If buttons only register while the terminal is in front, allow your terminal under System Settings >
+  Privacy & Security > Input Monitoring. macOS may also react to the Xbox button itself; look under
+  System Settings > Game Controllers.
+- **Linux:** check the MIDI side with `aseqdump -p PadDeck` (package `alsa-utils`). The port only exists while
+  PadDeck runs. For Xbox pads over Bluetooth, the [xpadneo](https://github.com/atar-axis/xpadneo) driver
+  may help.
+- If the Xbox button never arrives, start with `--auto-claim`: the first pad becomes the left one.
+- Sides are remembered in `PadDeck/sides.txt` under your configuration folder.
 
 ## Good to know
 

@@ -411,19 +411,19 @@ namespace PadDeck
         static void Matching()
         {
             var dev = new List<int> { 0, Btn.A };
-            Check("match by buttons", RawPads.Match(1, new[] { 0, Btn.A, -1, -1 }, dev, true), 1);
-            Check("no buttons, no guess", RawPads.Match(0, new[] { 0, 0, -1, -1 }, dev, true), -1);
-            Check("same buttons on both pads: wait", RawPads.Match(0, new[] { Btn.A, Btn.A, -1, -1 }, dev, true), -1);
-            Check("only one of each", RawPads.Match(0, new[] { 0, -1, -1, -1 }, new List<int> { 0 }, true), 0);
-            Check("not before the list settles", RawPads.Match(0, new[] { 0, -1, -1, -1 }, new List<int> { 0 }, false), -1);
-            Check("id from a Bluetooth path", RawPads.IdFromPath(@"\\?\HID#{x}&Dev&VID_045e&PID_0b13&REV_0523&0123456789ab&IG_00#9&1&0&0000#{y}"), "0123456789ab");
+            Check("match by buttons", PadId.Match(1, new[] { 0, Btn.A, -1, -1 }, dev, true), 1);
+            Check("no buttons, no guess", PadId.Match(0, new[] { 0, 0, -1, -1 }, dev, true), -1);
+            Check("same buttons on both pads: wait", PadId.Match(0, new[] { Btn.A, Btn.A, -1, -1 }, dev, true), -1);
+            Check("only one of each", PadId.Match(0, new[] { 0, -1, -1, -1 }, new List<int> { 0 }, true), 0);
+            Check("not before the list settles", PadId.Match(0, new[] { 0, -1, -1, -1 }, new List<int> { 0 }, false), -1);
+            Check("id from a Bluetooth path", PadId.FromPath(@"\\?\HID#{x}&Dev&VID_045e&PID_0b13&REV_0523&0123456789ab&IG_00#9&1&0&0000#{y}"), "0123456789ab");
         }
 
         // Share pressed and released between two looks at the pad must still count, once.
         static void SharePulse()
         {
             Fresh();
-            var device = new RawDevice();
+            var device = new ShareLatch();
             for (int press = 0; press < 2; press++)
             {
                 device.SetShare(true);

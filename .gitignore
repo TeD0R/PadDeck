@@ -7,3 +7,6 @@ sides.txt
 share-button.txt
 probe/probe-*.txt
 *.log
+# .NET build output
+bin/
+obj/

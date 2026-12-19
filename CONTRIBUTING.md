@@ -8,17 +8,22 @@ Help is welcome, especially from people with hardware or software the authors do
 - Try two pads at once (sides, swapping, sleep and wake).
 - Check FX, Flux, tempo master, keylock, loop size and move, and beat jump sizes in Traktor.
 - Write a [Mixxx](https://mixxx.org) mapping. Mixxx runs on Linux, where Traktor does not.
-- Make PadDeck run on macOS and Linux.
+- Try the macOS or Linux build with your pad and report what `--list-pads` and `--dry-run` show.
 
 ## Reporting a problem
 
 Please say: operating system, DJ software and version, pad model, Bluetooth or USB, which control you pressed
 (and for how long), what you expected and what happened. `PadDeck.exe --dry-run` prints what each button sends.
 
-## Working on the code (Windows)
+## Working on the code
 
-The compiler is the .NET Framework `csc` that ships with Windows: **C# 5 only** (no `$""`, `?.`,
-expression bodies or `out var`).
+There are two builds from the same core:
+
+- **Windows:** `build.bat`, with the .NET Framework `csc` that ships with Windows. It uses XInput and Raw Input.
+- **macOS and Linux:** `portable/PadDeck.csproj` (.NET 10), with SDL3. Start it with `./run.sh`. It also builds on Windows.
+
+Files in the root are compiled by both (except `Windows.cs` and `Devices.cs`), so keep them
+**C# 5**: no `$""`, `?.`, expression bodies or `out var`. CI builds and tests both.
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File tools\build.ps1   # build, self-test, regenerate the .tsi and docs
@@ -29,10 +34,13 @@ powershell -ExecutionPolicy Bypass -File tools\build.ps1   # build, self-test, r
 | File | What |
 |---|---|
 | `Keymap.cs` | which button does what |
-| `PadDeck.cs` | Traktor command table, mapping generator, program |
-| `Mapper.cs` | pad behaviour: sides, decks, browser, safety (no Windows calls) |
-| `Devices.cs` | pad identity and Share button |
-| `SelfTest.cs` | `PadDeck.exe --selftest`, fake pads and a fake MIDI output |
+| `Actions.cs` | the Traktor command table |
+| `Tsi.cs` | mapping generator |
+| `Mapper.cs` | pad behaviour: sides, decks, browser, safety (no system calls) |
+| `Program.cs`, `PadId.cs` | command line and small shared pieces |
+| `Windows.cs`, `Devices.cs`, `WinMidi.cs` | Windows: main loop, pad identity and Share, MIDI output |
+| `portable/Host.cs`, `portable/Midi.cs` | macOS and Linux: SDL3 main loop, virtual MIDI ports |
+| `SelfTest.cs` | `--selftest`, fake pads and a fake MIDI output |
 
 ## Rules the code relies on
 

@@ -9,26 +9,11 @@ using System.Windows.Forms;
 
 namespace PadDeck
 {
-    class RawDevice
+    class RawDevice : ShareLatch
     {
         public IntPtr Handle, Preparsed;
         public string Id;
         public int Buttons;      // mapped to Btn bits, for matching against XInput
-
-        // Share can arrive as a pulse of a few milliseconds, down and up again before the
-        // main loop looks. So a press is remembered until it has been taken.
-        bool shareDown, shareTapped;
-        public void SetShare(bool down)
-        {
-            if (down && !shareDown) shareTapped = true;
-            shareDown = down;
-        }
-        public bool TakeShare()
-        {
-            bool pressed = shareDown || shareTapped;
-            shareTapped = false;
-            return pressed;
-        }
     }
 
     class RawPads : NativeWindow
@@ -45,7 +30,6 @@ namespace PadDeck
 
         // HID button 1..10 of an XInput pad, in order.
         static readonly int[] Order = { Btn.A, Btn.B, Btn.X, Btn.Y, Btn.LB, Btn.RB, Btn.View, Btn.Menu, Btn.L3, Btn.R3 };
-        public const int MatchMask = Btn.A | Btn.B | Btn.X | Btn.Y | Btn.LB | Btn.RB | Btn.View | Btn.Menu | Btn.L3 | Btn.R3;
 
         public readonly List<RawDevice> Devices = new List<RawDevice>();
         readonly int sharePage, shareUsage;
@@ -83,16 +67,6 @@ namespace PadDeck
             return p;
         }
 
-        // Stable per pad over Bluetooth (its address). Over USB it can depend on the port.
-        public static string IdFromPath(string path)
-        {
-            string p = path.ToLowerInvariant();
-            var m = Regex.Match(p, @"&([0-9a-f]{12})&ig_");
-            if (m.Success) return m.Groups[1].Value;
-            var parts = p.Split('#');
-            return parts.Length > 2 ? "usb:" + parts[1] + ":" + parts[2] : p;
-        }
-
         public void Refresh()
         {
             uint count = 0, size = (uint)Marshal.SizeOf(typeof(DevList));
@@ -112,7 +86,7 @@ namespace PadDeck
                 string low = path.ToLowerInvariant();
                 bool microsoft = low.Contains("vid_045e") || low.Contains("vid&02045e") || low.Contains("vid&0002045e");
                 if (!microsoft || !low.Contains("ig_")) continue;
-                Devices.Add(new RawDevice { Handle = d.Device, Id = IdFromPath(path), Preparsed = Info(d.Device, 0x20000005) });
+                Devices.Add(new RawDevice { Handle = d.Device, Id = PadId.FromPath(path), Preparsed = Info(d.Device, 0x20000005) });
             }
             Devices.RemoveAll(delegate(RawDevice x) { return !present.Contains(x.Handle); });
         }
@@ -155,27 +129,6 @@ namespace PadDeck
                 }
             }
             finally { Marshal.FreeHGlobal(p); }
-        }
-
-        // Which unclaimed device is the pad in XInput slot `slot`?  slotButtons holds -1 for slots that
-        // need no match. Returns an index into deviceButtons, or -1 if it can't be told yet.
-        public static int Match(int slot, int[] slotButtons, IList<int> deviceButtons, bool allowByElimination)
-        {
-            int unknown = 0;
-            foreach (int b in slotButtons) if (b >= 0) unknown++;
-            if (allowByElimination && unknown == 1 && deviceButtons.Count == 1) return 0;
-            int mine = slotButtons[slot] & MatchMask;
-            if (mine == 0) return -1;
-            for (int s = 0; s < slotButtons.Length; s++)
-                if (s != slot && slotButtons[s] >= 0 && (slotButtons[s] & MatchMask) == mine) return -1;
-            int found = -1;
-            for (int d = 0; d < deviceButtons.Count; d++)
-            {
-                if (deviceButtons[d] != mine) continue;
-                if (found >= 0) return -1;
-                found = d;
-            }
-            return found;
         }
     }
 }
