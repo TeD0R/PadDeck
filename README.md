@@ -17,8 +17,8 @@ Traktor cannot read gamepads itself. PadDeck reads them and sends MIDI, and ship
 | System | State |
 |---|---|
 | Windows | Working with a real pad and Traktor |
-| macOS | **Experimental:** builds and passes CI, not yet tried with a pad or Traktor |
-| Linux | **Experimental:** builds and passes CI, not yet tried with a pad. Traktor does not run on Linux, and there is no [Mixxx](https://mixxx.org) mapping yet |
+| macOS | **Experimental:** MIDI port tested automatically on Intel and Apple Silicon; not yet tried with a pad or Traktor |
+| Linux | **Experimental:** MIDI port tested automatically; not yet tried with a pad. Traktor does not run on Linux, and there is no [Mixxx](https://mixxx.org) mapping yet ([issue](https://github.com/TeD0R/PadDeck/issues/1)) |
 
 What has been tried, on Windows:
 
