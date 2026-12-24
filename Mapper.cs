@@ -52,16 +52,20 @@ namespace PadDeck
         public Action<Mapper, int, bool> Buzz = delegate { };            // pad, pulses, long pulses
         public Action<string> Log = delegate { };
         public Action Save = delegate { };
-        public Mapper BrowserOwner { get; private set; }
+        // One mode for both pads: either both browse or both play decks.
+        public bool Browsing { get; private set; }
+        public bool TreeFocus;               // browser mode: up/down moves the folder tree, not the track list
         public bool ShareAvailable;          // false: View+Menu together stands in for Share
         public bool Previewing { get; private set; }
-        // Set once two pads have been connected together, and kept: a pad going to sleep
-        // must not change what View and Menu do on the other one.
-        public bool TwoPads { get; private set; }
+        // The web UI's "press the button you want" mode: pads are read but do nothing, and the first
+        // digital button pressed is kept here (0 until then). The UI keeps it from lasting.
+        public bool Learning;
+        public int Learned;
+        // Follows what is connected right now: a pad left on its own reaches A and B again.
+        public bool TwoPads { get { return Pads.Count > 1; } }
 
         readonly Dictionary<string, Mapper> parked = new Dictionary<string, Mapper>();
-        readonly int[] jump = { 2, 2, 2, 2 };                            // per deck, index into Actions.JumpSizes
-        readonly bool[] looped = new bool[4];                            // per deck, what Y last asked for
+        readonly bool[] looped = new bool[4];                            // per deck, what the loop button last asked for
         readonly bool[] synced = new bool[4];                            // per deck, switched on since its last load
         int focus = -1;
 
@@ -79,14 +83,14 @@ namespace PadDeck
         }
 
         // ---- connecting
-        public Mapper Connect() { var m = new Mapper(this); Pads.Add(m); if (Pads.Count > 1) TwoPads = true; return m; }
+        public Mapper Connect() { var m = new Mapper(this); Pads.Add(m); return m; }
 
         public void Disconnect(Mapper m)
         {
-            if (BrowserOwner == m) SetOwner(null);
             m.ReleaseAll();
             Pads.Remove(m);
             if (m.Id != null) parked[m.Id] = m;
+            if (Holder(Side.Left, null) == null && Holder(Side.Right, null) == null) SetBrowsing(false, null);   // nobody left to close it
         }
 
         // The physical pad behind a connection is now known. Returns the mapper to use from now on.
@@ -96,7 +100,6 @@ namespace PadDeck
             if (parked.TryGetValue(id, out old))
             {
                 parked.Remove(id);
-                if (BrowserOwner == m) SetOwner(null);
                 m.ReleaseAll();
                 Pads.Remove(m);
                 old.Rearm();
@@ -150,7 +153,7 @@ namespace PadDeck
                         : Holder(Side.Right, m) == null ? Side.Right : Side.None;
             if (target == Side.None) return;
             var other = Holder(target, m);
-            if (BrowserOwner != null && (BrowserOwner == m || BrowserOwner == other)) SetOwner(null);
+            SetBrowsing(false, null);
             m.ReleaseAll();
             if (other != null)
             {
@@ -164,19 +167,19 @@ namespace PadDeck
         }
 
         // ---- browser
-        public void ToggleBrowser(Mapper m) { SetOwner(BrowserOwner == m ? null : m); }
+        public void ToggleBrowser(Mapper m) { SetBrowsing(!Browsing, m); }
 
-        public void SetOwner(Mapper next)
+        // `by` is the pad that asked and lets go of everything. The other pad keeps what it holds (a cue, a bend)
+        // until its button comes up, so opening the browser does not cut it off. Null: every pad lets go.
+        public void SetBrowsing(bool on, Mapper by)
         {
-            var was = BrowserOwner;
-            if (next == was) return;
-            if (was != null) was.ReleaseAll();
-            if (next != null) { next.ReleaseAll(); next.TreeFocus = false; }
-            BrowserOwner = next;
+            if (on == Browsing) return;
+            foreach (var p in Pads) if (by == null || p == by) p.ReleaseAll(); else p.ModeChanged();
+            if (on) TreeFocus = false;
+            Browsing = on;
             StopPreview();
-            if (was == null) Tap("maximize");
-            else if (next == null) Tap("restore");
-            Log("Browser: " + (next == null ? "closed" : next.Side + " pad"));
+            Tap(on ? "maximize" : "restore");
+            Log("Browser: " + (on ? "open" : "closed"));
         }
 
         public void TogglePreview()
@@ -202,13 +205,10 @@ namespace PadDeck
             Tap("focus" + "ABCD"[deck]);
         }
 
-        public int JumpSize(int deck) { return Actions.JumpSizes[jump[deck]]; }
-
-        public void Resize(int deck, int delta)
-        {
-            jump[deck] = Math.Max(0, Math.Min(Actions.JumpSizes.Length - 1, jump[deck] + delta));
-            Log("Deck " + "ABCD"[deck] + " beat jump: " + JumpSize(deck));
-        }
+        // What PadDeck last asked for (Traktor says nothing back), for the web UI.
+        public bool Looped(int deck) { return looped[deck]; }
+        public bool Synced(int deck) { return synced[deck]; }
+        public int Focused { get { return focus; } }
 
         // Traktor does not say whether a deck is looping, so this remembers what was last asked for.
         public string NextLoop(int deck)
@@ -247,34 +247,30 @@ namespace PadDeck
         // Forget what Traktor was told, e.g. after the MIDI port comes back.
         public void Resync()
         {
-            SetOwner(null);
+            SetBrowsing(false, null);
             ReleaseAll();
             focus = -1;
             // Clear anything an earlier crash may have left held.
             for (int d = 0; d < 4; d++)
                 foreach (var k in new[] { "cue", "flux" }) Off(Actions.FirstDeckChannel + d, Actions.Get(k).Note);
-            foreach (var k in new[] { "fxOn1", "fxOn2" }) Off(Actions.GlobalChannel, Actions.Get(k).Note);
         }
     }
 
     // One physical pad.
     class Mapper
     {
-        const int TriggerRest = 15, TriggerOn = 25;
 
         readonly Hub hub;
-        public string Id;
+        public string Id, Name;
+        public PadInput Last;        // the latest input, for the web UI
         public Side Side;
-        public bool Bottom, TreeFocus;
+        public bool Bottom;
 
         int prev;
         bool lt, rt, primed;
         long connectedAt, guideAt;
         int deckBeforeChord;
         readonly Dictionary<int, int[]> held = new Dictionary<int, int[]>();   // input -> channel, note
-
-        bool fxEngaged, fxWait;
-        int fxDeckChannel, fxAssignNote, fxUnitNote, fxCc, fxValue;
 
         readonly Axis stick = new Axis(5, 30);
         const double FlickOn = 0.7, FlickRest = 0.35;   // a firm push, so a bumped stick does not jump the track
@@ -285,7 +281,6 @@ namespace PadDeck
         public Mapper(Hub hub) { this.hub = hub; }
 
         public int Deck { get { return (Side == Side.Right ? 1 : 0) + (Bottom ? 2 : 0); } }
-        public bool Browsing { get { return hub.BrowserOwner == this; } }
 
         int Channel(Act a) { return a.Global ? Actions.GlobalChannel : Actions.FirstDeckChannel + Deck; }
 
@@ -296,10 +291,18 @@ namespace PadDeck
             hub.Off(Channel(a), a.Note);
         }
 
+        bool Holds(int ch, int note)
+        {
+            foreach (var h in held.Values) if (h[0] == ch && h[1] == note) return true;
+            return false;
+        }
+
         void Press(int input, string key)
         {
             var a = Actions.Get(key);
             int ch = Channel(a);
+            foreach (var pad in hub.Pads)                    // another button holds it (two controls can share one action),
+                if (pad.Holds(ch, a.Note)) return;           // or the other pad does (the master tempo bend is one note for both pads)
             hub.On(ch, a.Note);
             held[input] = new[] { ch, a.Note };
         }
@@ -369,8 +372,12 @@ namespace PadDeck
             foreach (var h in held.Values) hub.Off(h[0], h[1]);
             held.Clear();
             CancelScript();
-            FxRelease();
-            fxWait = true;
+            ModeChanged();
+        }
+
+        // Scrolling stops, and the stick must pass through the middle before it counts again.
+        public void ModeChanged()
+        {
             repeatInput = 0;
             stick.Disarm();
             flickArmed = false;
@@ -380,28 +387,35 @@ namespace PadDeck
 
         public void Update(PadInput p, long now)
         {
+            Last = p;
             bool wasLt = lt, wasRt = rt;
             lt = lt ? p.LT > 60 : p.LT > 128;
             rt = rt ? p.RT > 60 : p.RT > 128;
 
             if (!primed)      // ignore whatever is already held, e.g. the button that woke the pad
             {
-                prev = p.Buttons; wasLt = lt; wasRt = rt; primed = true;
+                prev = p.Buttons | (lt ? Btn.LT : 0) | (rt ? Btn.RT : 0); wasLt = lt; wasRt = rt; primed = true;
                 connectedAt = now; guideAt = 0;
-                fxWait = Math.Max(p.LT, p.RT) > TriggerRest;
             }
-            int pressed = p.Buttons & ~prev, released = prev & ~p.Buttons;
-            prev = p.Buttons;
+            int buttons = p.Buttons | (lt ? Btn.LT : 0) | (rt ? Btn.RT : 0);      // a trigger pressed in counts as a button
+            int pressed = buttons & ~prev, released = prev & ~buttons;
+            prev = buttons;
 
-            foreach (int input in Btn.Digital)
+            if (hub.Learning)
+            {
+                if (hub.Learned == 0)
+                    foreach (int input in Btn.Digital) if ((pressed & input) != 0) { hub.Learned = input; break; }
+                return;
+            }
+
+            foreach (int input in Btn.Deck)
             {
                 if ((released & input) == 0) continue;
                 int[] h;
                 if (held.TryGetValue(input, out h)) { hub.Off(h[0], h[1]); held.Remove(input); }
                 if (repeatInput == input) repeatInput = 0;
             }
-            // Releases come first, whatever else this update does. (Engaging happens in Play.)
-            if (fxEngaged && FxLevel(p) < TriggerRest) FxRelease();
+            // Releases come first, whatever else this update does.
             ContinueScript(now);
 
             int claim = Keymap.InputFor(Ctx.Global, "@claim");
@@ -419,7 +433,7 @@ namespace PadDeck
             if ((pressed & (top | bottom)) != 0) { SelectDeck(pressed, p.Buttons, top, bottom); return; }
             if ((pressed & ~claim) != 0) hub.Focus(Deck);
 
-            if (Browsing) Browse(p, pressed, now, lt && !wasLt, rt && !wasRt);
+            if (hub.Browsing) Browse(p, pressed, now, lt && !wasLt, rt && !wasRt);
             else Play(p, pressed, now);
         }
 
@@ -457,7 +471,7 @@ namespace PadDeck
         void Play(PadInput p, int pressed, long now)
         {
             bool shift = (p.Buttons & Btn.LB) != 0;
-            foreach (int input in Btn.Digital)
+            foreach (int input in Btn.Deck)
             {
                 if ((pressed & input) == 0) continue;
                 var b = (shift ? Keymap.Find(Ctx.Shift, input) : null) ?? Keymap.Find(Ctx.Deck, input);
@@ -465,7 +479,6 @@ namespace PadDeck
                 hub.SyncByDefault(Deck);
                 Run(b, input, now);
             }
-            Fx(p);
             Flick(p);
         }
 
@@ -490,7 +503,7 @@ namespace PadDeck
                 if ((pressed & input) == 0) continue;
                 var b = ((p.Buttons & Btn.LB) != 0 ? Keymap.Find(Ctx.BrowserShift, input) : null) ?? Keymap.Find(Ctx.Browser, input);
                 if (b != null) Run(b, input, now);
-                if (!Browsing) return;                  // A loaded a track and left the browser
+                if (!hub.Browsing) return;                  // A loaded a track and left the browser
             }
             if (ltPressed) StartRepeat(Btn.LT, now);
             if (rtPressed) StartRepeat(Btn.RT, now);
@@ -503,29 +516,52 @@ namespace PadDeck
 
             double x = p.LX / 32768.0, y = p.LY / 32768.0;
             int s = stick.Step(Math.Abs(y) > Math.Abs(x) ? y : 0, now);
-            if (s != 0) Tap(s > 0 ? (TreeFocus ? "treeUp" : "trackUp") : (TreeFocus ? "treeDown" : "trackDown"));
+            if (s != 0) Tap(s > 0 ? (hub.TreeFocus ? "treeUp" : "trackUp") : (hub.TreeFocus ? "treeDown" : "trackDown"));
         }
 
         void Run(Bind b, int input, long now)
         {
             switch (b.Action)
             {
-                case "@shift": case "@fx": break;
-                case "@jumpBack": Press(input, "jumpBack" + hub.JumpSize(Deck)); break;
-                case "@jumpFwd": Press(input, "jumpFwd" + hub.JumpSize(Deck)); break;
-                case "@sizeDown": hub.Resize(Deck, -1); break;
-                case "@sizeUp": hub.Resize(Deck, 1); break;
+                case "@shift": break;
                 case "@cuePlay": CuePlay(now); break;
                 case "@loop": Press(input, hub.NextLoop(Deck)); break;
                 case "@sync": Tap("syncOn"); Press(input, "phaseSync"); break;
+                case "@loopBack": MoveLoop(input, "shiftLoopBack"); break;
+                case "@loopFwd": MoveLoop(input, "shiftLoopFwd"); break;
                 case "hotcue1": case "hotcue3": case "hotcue4": HotcuePlay(b.Action, now); break;
                 case "@load": Load(Deck); break;
                 case "@loadOther": Load(Deck ^ 1); break;       // same row, other side
                 case "@preview": hub.TogglePreview(); break;
-                case "@pane": TreeFocus = !TreeFocus; hub.Log("Up/down now moves the " + (TreeFocus ? "folder tree" : "track list")); break;
+                case "masterDown": case "masterUp": BendMaster(input, b.Action); break;
+                case "@pane": SetTreeFocus(!hub.TreeFocus); break;
+                case "@folders": if (hub.TreeFocus) Press(input, "folderUp"); else SetTreeFocus(true); break;
                 case "@scrollUp": case "@scrollDown": StartRepeat(input, now); break;
                 default: Press(input, b.Action); break;
             }
+        }
+
+        // The mode and size are sent every time: Traktor's Move panel or another controller may have changed them.
+        void MoveLoop(int input, string step)
+        {
+            Tap("moveModeLoop");
+            Tap("moveSizeLoop");
+            Press(input, step);
+        }
+
+        // The clock's bend only moves the decks while the clock is tempo master, and with AUTO on Traktor gives that
+        // to a deck. So take it first, every time: Traktor does not say who has it. The clock keeps it afterwards.
+        void BendMaster(int input, string bend)
+        {
+            Tap("autoMasterOff");
+            Tap("clockMaster");
+            Press(input, bend);
+        }
+
+        void SetTreeFocus(bool tree)
+        {
+            hub.TreeFocus = tree;
+            hub.Log("Up/down now moves the " + (tree ? "folder tree" : "track list"));
         }
 
         void Load(int deck)
@@ -534,7 +570,7 @@ namespace PadDeck
             hub.On(ch, note);
             hub.Off(ch, note);
             hub.Loaded(deck);
-            hub.SetOwner(null);
+            hub.SetBrowsing(false, this);
         }
 
         void StartRepeat(int input, long now)
@@ -549,54 +585,10 @@ namespace PadDeck
         {
             var b = Keymap.Find(Ctx.Browser, input);
             if (b == null) return;
-            if (b.Action == "@scrollUp") Tap(TreeFocus ? "treeUp" : "trackUp");
-            else if (b.Action == "@scrollDown") Tap(TreeFocus ? "treeDown" : "trackDown");
+            if (b.Action == "@scrollUp") Tap(hub.TreeFocus ? "treeUp" : "trackUp");
+            else if (b.Action == "@scrollDown") Tap(hub.TreeFocus ? "treeDown" : "trackDown");
             else if (b.Action == "@pageUp") Tap("pageUp");
             else if (b.Action == "@pageDown") Tap("pageDown");
-        }
-
-        // Pressure of whichever triggers the keymap gives to FX.
-        static int FxLevel(PadInput p)
-        {
-            var l = Keymap.Find(Ctx.Deck, Btn.LT);
-            var r = Keymap.Find(Ctx.Deck, Btn.RT);
-            return Math.Max(l != null && l.Action == "@fx" ? p.LT : 0, r != null && r.Action == "@fx" ? p.RT : 0);
-        }
-
-        void Fx(PadInput p)
-        {
-            int level = FxLevel(p);
-            if (fxWait) { if (level <= TriggerRest) fxWait = false; return; }
-            int value = Math.Max(0, (level - TriggerRest) * 127 / (255 - TriggerRest));
-            if (!fxEngaged)
-            {
-                if (level <= TriggerOn) return;
-                int unit = Side == Side.Left ? 1 : 2;
-                fxDeckChannel = Actions.FirstDeckChannel + Deck;
-                fxAssignNote = Actions.Get("fxAssign" + unit).Note;
-                fxUnitNote = Actions.Get("fxOn" + unit).Note;
-                fxCc = Actions.Get("fxMix" + unit).Note;
-                fxValue = value;
-                hub.Focus(Deck);
-                hub.Cc(Actions.GlobalChannel, fxCc, value);
-                hub.On(fxDeckChannel, fxAssignNote);
-                hub.On(Actions.GlobalChannel, fxUnitNote);
-                fxEngaged = true;
-            }
-            else if (value != fxValue)
-            {
-                fxValue = value;
-                hub.Cc(Actions.GlobalChannel, fxCc, value);
-            }
-        }
-
-        void FxRelease()
-        {
-            if (!fxEngaged) return;
-            hub.Off(Actions.GlobalChannel, fxUnitNote);
-            hub.Off(fxDeckChannel, fxAssignNote);
-            hub.Cc(Actions.GlobalChannel, fxCc, 0);
-            fxEngaged = false;
         }
     }
 }

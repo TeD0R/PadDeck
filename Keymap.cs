@@ -18,13 +18,15 @@ namespace PadDeck
                          LT = 0x10000, RT = 0x20000, Stick = 0x40000, StickX = 0x80000;   // analog
 
         public static readonly int[] Digital = { A, B, X, Y, Up, Down, Left, Right, LB, RB, L3, R3 };
+        // Deck mode also reads the triggers as buttons (the mapper adds LT / RT to the buttons once they are pressed in).
+        public static readonly int[] Deck = { A, B, X, Y, Up, Down, Left, Right, LB, RB, L3, R3, LT, RT };
     }
 
     enum Ctx { Global, Deck, Shift, Browser, BrowserShift }
 
     class Bind
     {
-        public Ctx Ctx; public int Input; public string Action, Help;
+        public Ctx Ctx; public int Input, Default; public string Action, Help;
     }
 
     static class Keymap
@@ -33,28 +35,28 @@ namespace PadDeck
 
         static void K(Ctx ctx, int input, string action, string help)
         {
-            All.Add(new Bind { Ctx = ctx, Input = input, Action = action, Help = help });
+            All.Add(new Bind { Ctx = ctx, Input = input, Default = input, Action = action, Help = help });
         }
 
         static Keymap()
         {
             K(Ctx.Global, Btn.View,  "@top",     "One pad: deck A, with LB deck C. Two pads: top deck (left A, right B)");
             K(Ctx.Global, Btn.Menu,  "@bottom",  "One pad: deck B, with LB deck D. Two pads: bottom deck (left C, right D)");
-            K(Ctx.Global, Btn.Share, "@browser", "Enter / leave browser mode (takes it from the other pad)");
+            K(Ctx.Global, Btn.Share, "@browser", "Enter / leave browser mode, for both pads at once");
             K(Ctx.Global, Btn.Guide, "@claim",   "Claim or swap this pad's side. Left = 1 long buzz, right = 2");
 
             K(Ctx.Deck, Btn.A,     "play",        "Play / pause");
             K(Ctx.Deck, Btn.B,     "cue",         "Cue (held)");
-            K(Ctx.Deck, Btn.X,     "@sync",       "Snap the beats to the tempo master (also turns Sync on)");
-            K(Ctx.Deck, Btn.Y,     "@loop",       "Loop on / off at the deck's loop size (press twice if Traktor already ended it)");
+            K(Ctx.Deck, Btn.X,     "@loop",       "Loop on / off at the deck's loop size (press twice if Traktor already ended it)");
+            K(Ctx.Deck, Btn.Y,     "@sync",       "Sync on and snap the beats to the tempo master");
             K(Ctx.Deck, Btn.Up,    "loopBigger",  "Loop size x2");
             K(Ctx.Deck, Btn.Down,  "loopSmaller", "Loop size /2");
-            K(Ctx.Deck, Btn.Left,  "@jumpBack",   "Beat jump back");
-            K(Ctx.Deck, Btn.Right, "@jumpFwd",    "Beat jump forward");
+            K(Ctx.Deck, Btn.Left,  "loopMoveBack", "Beat jump back, as far as the loop size");
+            K(Ctx.Deck, Btn.Right, "loopMoveFwd",  "Beat jump forward, as far as the loop size");
             K(Ctx.Deck, Btn.LB,    "@shift",      "SHIFT (held)");
             K(Ctx.Deck, Btn.RB,    "flux",        "Flux (held)");
-            K(Ctx.Deck, Btn.LT,    "@fx",         "FX unit on while pressed, pressure = dry/wet (left pad unit 1, right unit 2)");
-            K(Ctx.Deck, Btn.RT,    "@fx",         "Same as LT");
+            K(Ctx.Deck, Btn.LT,    "masterDown",  "Slow all synced decks down while held (makes the master clock tempo master)");
+            K(Ctx.Deck, Btn.RT,    "masterUp",    "Speed all synced decks up while held (makes the master clock tempo master)");
             K(Ctx.Deck, Btn.L3,    "keylock",     "Keylock on / off");
             K(Ctx.Deck, Btn.R3,    "master",      "Set tempo master");
             K(Ctx.Deck, Btn.StickX, "@nudge",     "Flick: one beat back / forward (for when Sync lands on the wrong beat of the bar)");
@@ -63,13 +65,11 @@ namespace PadDeck
             K(Ctx.Shift, Btn.B,     "@cuePlay",     "Jump to the cue and keep playing (never moves the cue)");
             K(Ctx.Shift, Btn.X,     "hotcue3",      "Hot cue 3: jump there and keep playing");
             K(Ctx.Shift, Btn.Y,     "hotcue4",      "Hot cue 4: jump there and keep playing");
-            K(Ctx.Shift, Btn.Left,  "@sizeDown",    "Smaller beat jump size (min 1)");
-            K(Ctx.Shift, Btn.Right, "@sizeUp",      "Bigger beat jump size (max 32)");
-            K(Ctx.Shift, Btn.Up,    "loopMoveFwd",  "Move the loop forward by its length");
-            K(Ctx.Shift, Btn.Down,  "loopMoveBack", "Move the loop back by its length");
+            K(Ctx.Shift, Btn.Left,  "@loopBack",    "Move the loop back by its length");
+            K(Ctx.Shift, Btn.Right, "@loopFwd",     "Move the loop forward by its length");
 
-            K(Ctx.Browser, Btn.A,     "@load",       "Load into this pad's deck, then back to deck mode");
-            K(Ctx.Browser, Btn.B,     "folderUp",    "Folder up (collapses the folder)");
+            K(Ctx.Browser, Btn.A,     "@load",       "Load into this pad's deck, then both pads go back to deck mode");
+            K(Ctx.Browser, Btn.B,     "@folders",    "Go to the folders, to pick a playlist (Y goes back to the tracks). Already there: folder up (collapses the folder)");
             K(Ctx.Browser, Btn.X,     "@preview",    "Preview play / stop");
             K(Ctx.Browser, Btn.Y,     "@pane",       "Switch up/down between track list and folder tree");
             K(Ctx.Browser, Btn.Up,    "@scrollUp",   "Scroll up (hold to repeat, speeds up)");
@@ -80,7 +80,97 @@ namespace PadDeck
             K(Ctx.Browser, Btn.RT,    "@pageDown",   "Page down");
             K(Ctx.Browser, Btn.Stick, "@stick",      "Scroll; push further or hold longer to go faster");
 
-            K(Ctx.BrowserShift, Btn.X, "@loadOther", "Load into the other side's deck (A<->B, C<->D), then back to deck mode");
+            K(Ctx.BrowserShift, Btn.X, "@loadOther", "Load into the other side's deck (A<->B, C<->D), then both pads go back to deck mode");
+        }
+
+
+        // ---- remapping (the web UI). Only the digital buttons can move, and only inside their own context.
+        // LB stays the shift button because the mapper reads it directly. Everything else is as generated.
+        static readonly string[] Tokens = { "A", "B", "X", "Y", "Up", "Down", "Left", "Right", "RB", "L3", "R3" };
+        static readonly int[] TokenInputs = { Btn.A, Btn.B, Btn.X, Btn.Y, Btn.Up, Btn.Down, Btn.Left, Btn.Right, Btn.RB, Btn.L3, Btn.R3 };
+
+        public static string Token(int input)
+        {
+            if (input == Btn.LB) return "LB";
+            int i = Array.IndexOf(TokenInputs, input);
+            return i < 0 ? null : Tokens[i];
+        }
+
+        public static bool Rebindable(Bind b)
+        {
+            return b.Action != "@shift" && Array.IndexOf(TokenInputs, b.Default) >= 0;
+        }
+
+        public static Bind FindAction(string ctx, string action)
+        {
+            foreach (var b in All) if (b.Ctx.ToString() == ctx && b.Action == action) return b;
+            return null;
+        }
+
+        // Moves a control to another button of the same context. A control already on that button swaps
+        // places with it, so nothing is ever left unreachable. Returns null, or why it was refused.
+        public static string Rebind(string ctx, string action, string to)
+        {
+            var b = FindAction(ctx, action);
+            if (b == null) return "Unknown control " + ctx + "/" + action;
+            if (!Rebindable(b)) return "That control is fixed and cannot be moved";
+            int i = Array.IndexOf(Tokens, to);
+            if (i < 0) return to == "LB" ? "LB is the shift button and cannot be used" : "Unknown button " + to;
+            int target = TokenInputs[i];
+            if (target == b.Input) return null;
+            Bind other = null;
+            foreach (var o in All) if (o.Ctx == b.Ctx && o != b && o.Input == target) other = o;
+            if (other != null) other.Input = b.Input;
+            b.Input = target;
+            return null;
+        }
+
+        public static void Reset() { foreach (var b in All) b.Input = b.Default; }
+
+        public static bool IsDefault()
+        {
+            foreach (var b in All) if (b.Input != b.Default) return false;
+            return true;
+        }
+
+        // What differs from the defaults, one "Context|action=Button" line each.
+        public static List<string> Overrides()
+        {
+            var lines = new List<string>();
+            foreach (var b in All)
+                if (b.Input != b.Default && Rebindable(b)) lines.Add(b.Ctx + "|" + b.Action + "=" + Token(b.Input));
+            return lines;
+        }
+
+        // Applies saved lines on top of the defaults. Bad lines are skipped and reported.
+        public static List<string> Apply(IEnumerable<string> lines)
+        {
+            var problems = new List<string>();
+            Reset();
+            var wanted = new List<string[]>();
+            foreach (var line in lines)
+            {
+                string t = line.Trim();
+                int bar = t.IndexOf('|'), eq = t.LastIndexOf('=');
+                if (t.Length == 0 || t[0] == '#') continue;
+                if (bar < 1 || eq < bar) { problems.Add("Ignored keymap line: " + t); continue; }
+                wanted.Add(new[] { t.Substring(0, bar), t.Substring(bar + 1, eq - bar - 1), t.Substring(eq + 1) });
+            }
+            // Setting several in a row can pass through a swap, so check at the end that the result is a permutation.
+            foreach (var w in wanted)
+            {
+                string err = Rebind(w[0], w[1], w[2]);
+                if (err != null) problems.Add("Ignored keymap line " + w[0] + "|" + w[1] + ": " + err);
+            }
+            return problems;
+        }
+
+        // Every control of a context is on a different button.
+        public static bool Consistent()
+        {
+            var seen = new HashSet<string>();
+            foreach (var b in All) if (!seen.Add(b.Ctx + ":" + b.Input)) return false;
+            return true;
         }
 
         public static Bind Find(Ctx ctx, int input)
@@ -160,9 +250,8 @@ namespace PadDeck
             var s = new StringBuilder("# PadDeck test checklist\n\n(generated from Keymap.cs)\n\n## Before\n"
                 + "- [ ] Old \"PadDeck\" device deleted in Controller Manager, new PadDeck.tsi imported (In-Port PadDeck, Out-Port None)\n"
                 + "- [ ] probe\\Run probe.bat done with both pads (Share and Xbox both detected)\n"
-                + "- [ ] Effects chosen in FX units 1 and 2, effect buttons on\n"
                 + "- [ ] A track with a beatgrid and 4 free hot cues on each of decks A, B, C, D\n"
-                + "\n## One pad (restart PadDeck with only one connected)\n"
+                + "\n## One pad (only one connected; also try it after switching a second pad off)\n"
                 + "- [ ] View: deck A, 1 buzz. Menu: deck B, 2 buzzes. Play, cue, sync, loop and load all follow\n"
                 + "- [ ] LB + View: deck C, 3 buzzes. LB + Menu: deck D, 4 buzzes\n"
                 + "- [ ] Hold B (cue) on A, press Menu while holding: A stops cueing, B does not start\n"
@@ -182,20 +271,20 @@ namespace PadDeck
                 s.Append("- [ ] Share: browser maximizes\n");
                 Rows(s, Ctx.Browser, Ctx.BrowserShift);
                 s.Append("- [ ] View, then Share again, then A: loads into the top deck. Repeat with Menu for the bottom deck\n");
-                s.Append("- [ ] A / B / X do not play, cue or sync while browsing\n");
+                s.Append("- [ ] A / B / Y do not play, cue or sync while browsing\n");
                 s.Append("- [ ] Share: layout restored\n");
             }
             s.Append("\n## Safety\n"
                 + "- [ ] Hold B (cue) on A, press Menu while holding: A stops cueing, C does not start\n"
                 + "- [ ] Same on the right pad from B to D\n"
                 + "- [ ] Hold RB (flux) and press Menu: flux ends on the first deck\n"
-                + "- [ ] Hold LT and press Menu: effect leaves the first deck; press LT again for the new one\n"
+                + "- [ ] Hold LT (master tempo bend) and press Menu: the bend ends on the first deck and does not start on the new one\n"
                 + "- [ ] Hold B and press Share: cue stops\n"
                 + "- [ ] Hold B and switch the pad off (hold Xbox 6 s): cue stops\n"
                 + "- [ ] Hold B and close the PadDeck window: cue stops\n"
                 + "- [ ] With a deck playing, close and restart PadDeck: the deck keeps playing\n"
                 + "- [ ] With a deck playing, try Browse A onto it: note what Traktor does (your settings block loading a playing deck)\n"
-                + "- [ ] Share on left, then Share on right: only the right pad browses, left pad plays decks again\n"
+                + "- [ ] Share on left: both pads browse, and A loads into the deck of the pad you press it on. Share on right: both play decks again\n"
                 + "\n## Reconnect\n"
                 + "- [ ] Switch both pads off, switch on right first then left: each gets its old side (buzz) and deck\n"
                 + "- [ ] Leave a pad 15+ minutes to sleep, wake it: same side and deck, and no side swap from the wake press\n"

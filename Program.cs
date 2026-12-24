@@ -61,6 +61,8 @@ namespace PadDeck
     static class Program
     {
         public static volatile bool Running = true;
+        public static int UiPort = 8765;          // the web UI: http://localhost:8765/
+        public static bool UiOff, UiOpen;
 
         static int Main(string[] args)
         {
@@ -74,13 +76,16 @@ namespace PadDeck
                 if (args[i] == "--dry-run") dry = true;
                 else if (args[i] == "--port" && more) port = args[++i];
                 else if (args[i] == "--seconds" && more) seconds = int.Parse(args[++i]);
+                else if (args[i] == "--ui-port" && more) UiPort = int.Parse(args[++i]);
+                else if (args[i] == "--no-ui") UiOff = true;
+                else if (args[i] == "--open") UiOpen = true;
                 else if (args[i] == "--make-tsi" && more) { File.WriteAllText(args[++i], Tsi.Build(port), utf8); return 0; }
                 else if (args[i] == "--cheatsheet" && more) { File.WriteAllText(args[++i], Keymap.CheatSheet(), utf8); return 0; }
                 else if (args[i] == "--checklist" && more) { File.WriteAllText(args[++i], Keymap.Checklist(), utf8); return 0; }
                 else if (args[i] == "--selftest") return SelfTest.Run();
                 else if (!Host.Option(args[i]))
                 {
-                    Console.WriteLine("Options: --port NAME  --dry-run  --seconds N  --make-tsi FILE  --cheatsheet FILE  --checklist FILE  --selftest" + Host.OptionHelp);
+                    Console.WriteLine("Options: --port NAME  --dry-run  --seconds N  --ui-port N  --no-ui  --open  --make-tsi FILE  --cheatsheet FILE  --checklist FILE  --selftest" + Host.OptionHelp);
                     return 1;
                 }
             }

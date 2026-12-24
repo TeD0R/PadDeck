@@ -46,7 +46,8 @@ namespace PadDeck
             Native.SetConsoleCtrlHandler(onClose, true);
 
             var midi = new WinMidi();
-            var hub = new Hub(dry ? (ISink)new PrintSink() : midi);
+            var ui = new WebUi(midi, port, dry, Path.Combine(dir, "keymap.txt")) { Platform = "Windows" };
+            var hub = new Hub(ui.Sink);
             var raw = new RawPads(Path.Combine(dir, "share-button.txt"));
             hub.ShareAvailable = raw.HasShare;
             var slots = new Slot[4];
@@ -54,6 +55,7 @@ namespace PadDeck
             var clock = System.Diagnostics.Stopwatch.StartNew();
             long retryMidi = 0, rescan = 0, lastChange = 0;
             bool warnedPort = false;
+            string openedPort = ui.Port;
 
             SidesFile.Attach(hub, Path.Combine(dir, "sides.txt"));
             hub.Log = delegate(string s) { Console.WriteLine(s); };
@@ -62,6 +64,9 @@ namespace PadDeck
                 foreach (var s in slots)
                     if (s.Pad == m) s.Buzz.Start(pulses, isLong, clock.ElapsedMilliseconds);
             };
+
+            ui.Attach(hub);
+            StartUi(ui);
 
             Console.WriteLine("PadDeck  -  Xbox button = claim side, View/Menu = top/bottom deck, Ctrl+C = quit");
             Console.WriteLine(raw.HasShare ? "Share = browser mode."
@@ -73,11 +78,12 @@ namespace PadDeck
                 {
                     long now = clock.ElapsedMilliseconds;
 
-                    if (!dry && !midi.IsOpen && now >= retryMidi)
+                    if (openedPort != ui.Port) { openedPort = ui.Port; retryMidi = 0; warnedPort = false; }      // changed in the web UI
+                    if (!ui.Dry && !midi.IsOpen && now >= retryMidi)
                     {
                         retryMidi = now + 2000;
-                        if (midi.Open(port)) { Console.WriteLine("MIDI port '" + port + "' connected."); warnedPort = false; hub.Resync(); }
-                        else if (!warnedPort) { warnedPort = true; Console.WriteLine(midi.Waiting(port)); }
+                        if (midi.Open(ui.Port)) { Console.WriteLine("MIDI port '" + ui.Port + "' connected."); warnedPort = false; ui.MidiProblem = null; hub.Resync(); }
+                        else if (!warnedPort) { warnedPort = true; ui.MidiProblem = midi.Waiting(ui.Port); Console.WriteLine(ui.MidiProblem); }
                     }
 
                     bool scan = now >= rescan;       // polling empty slots is slow, so only once a second
@@ -90,7 +96,7 @@ namespace PadDeck
                         var s = slots[i];
                         if (s.Pad == null && !scan) continue;
                         bool connected = Native.XInputGetStateEx(i, out states[i]) == 0;
-                        if (connected && s.Pad == null) { s.Pad = hub.Connect(); s.Buzz = new Buzzer(); lastChange = now; Console.WriteLine("Pad connected (slot " + i + ")."); }
+                        if (connected && s.Pad == null) { s.Pad = hub.Connect(); s.Pad.Name = "Xbox pad (slot " + (i + 1) + ")"; s.Buzz = new Buzzer(); lastChange = now; Console.WriteLine("Pad connected (slot " + i + ")."); }
                         else if (!connected && s.Pad != null) { hub.Disconnect(s.Pad); s.Pad = null; lastChange = now; Console.WriteLine("Pad disconnected (slot " + i + ")."); }
                     }
 
@@ -106,17 +112,28 @@ namespace PadDeck
                         s.Pad.Update(input, now);
                         Rumble((uint)i, s, now);
                     }
+                    ui.Tick(now);
                     Thread.Sleep(4);
                 }
             }
             finally
             {
-                hub.SetOwner(null);
+                hub.SetBrowsing(false, null);
                 hub.ReleaseAll();
                 for (uint i = 0; i < 4; i++) { var v = new Native.Vibration(); if (slots[i].Pad != null) Native.XInputSetState(i, ref v); }
                 midi.Close();
+                ui.Stop();
                 finished.Set();
             }
+        }
+
+        static void StartUi(WebUi ui)
+        {
+            if (Program.UiOff) return;
+            string url = ui.StartServer(Program.UiPort);
+            if (url == null) return;
+            Console.WriteLine("Web UI: " + url);
+            if (Program.UiOpen) WebUi.OpenBrowser(url);
         }
 
         // Gives each connected slot the identity of its physical pad.

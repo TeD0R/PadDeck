@@ -94,8 +94,10 @@ namespace PadDeck
 
         static void Loop(IMidiPort midi, string port, bool dry, int seconds)
         {
-            var hub = new Hub(dry ? (ISink)new PrintSink() : midi);
             string config = Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData, Environment.SpecialFolderOption.DoNotVerify);
+            var ui = new WebUi(midi, port, dry, Path.Combine(config, "PadDeck", "keymap.txt"))
+            { Platform = OperatingSystem.IsMacOS() ? "macOS" : OperatingSystem.IsLinux() ? "Linux" : "Windows (SDL)" };
+            var hub = new Hub(ui.Sink);
             SidesFile.Attach(hub, Path.Combine(config, "PadDeck", "sides.txt"));
             hub.Log = s => Console.WriteLine(s);
             hub.Buzz = (m, pulses, isLong) =>
@@ -104,22 +106,35 @@ namespace PadDeck
                     if (s.Pad == m) s.Buzz.Start(pulses, isLong, clock.ElapsedMilliseconds);
             };
 
+            ui.Attach(hub);
+            if (!Program.UiOff)
+            {
+                string url = ui.StartServer(Program.UiPort);
+                if (url != null)
+                {
+                    Console.WriteLine("Web UI: " + url);
+                    if (Program.UiOpen) WebUi.OpenBrowser(url);
+                }
+            }
+
             Console.WriteLine("PadDeck  -  Xbox button = claim side, View/Menu = top/bottom deck, Ctrl+C = quit");
             Console.WriteLine("Share = browser mode. Until Share has been seen once, View + Menu together does it too.");
 
             long retryMidi = 0;
             bool warned = false;
+            string openedPort = ui.Port;
             try
             {
                 while (Program.Running && (seconds == 0 || clock.ElapsedMilliseconds < seconds * 1000L))
                 {
                     long now = clock.ElapsedMilliseconds;
 
-                    if (!dry && !midi.IsOpen && now >= retryMidi)
+                    if (openedPort != ui.Port) { openedPort = ui.Port; retryMidi = 0; warned = false; }      // changed in the web UI
+                    if (!ui.Dry && !midi.IsOpen && now >= retryMidi)
                     {
                         retryMidi = now + 2000;
-                        if (midi.Open(port)) { Console.WriteLine("MIDI port '" + port + "' is ready."); warned = false; hub.Resync(); }
-                        else if (!warned) { warned = true; Console.WriteLine(midi.Waiting(port)); }
+                        if (midi.Open(ui.Port)) { Console.WriteLine("MIDI port '" + ui.Port + "' is ready."); warned = false; ui.MidiProblem = null; hub.Resync(); }
+                        else if (!warned) { warned = true; ui.MidiProblem = midi.Waiting(ui.Port); Console.WriteLine(ui.MidiProblem); }
                     }
 
                     SDL_Event e;
@@ -145,12 +160,14 @@ namespace PadDeck
                             SDL_RumbleGamepad(s.Handle, strength, strength, on ? (uint)ms + 100 : 0);
                         }
                     }
+                    ui.Tick(now);
                     Thread.Sleep(4);
                 }
             }
             finally
             {
-                hub.SetOwner(null);
+                ui.Stop();
+                hub.SetBrowsing(false, null);
                 hub.ReleaseAll();
                 foreach (var s in slots.Values) { SDL_RumbleGamepad(s.Handle, 0, 0, 0); SDL_CloseGamepad(s.Handle); }
                 slots.Clear();
@@ -170,6 +187,7 @@ namespace PadDeck
 
             var slot = new Slot { Handle = handle, Pad = hub.Connect() };
             slots[which] = slot;
+            slot.Pad.Name = SDL_GetGamepadName(handle) ?? "Pad";
             Console.WriteLine("Pad connected: " + SDL_GetGamepadName(handle));
             var known = hub.Identify(slot.Pad, id);      // may hand back the mapper this pad had before
             slot.Pad = known;

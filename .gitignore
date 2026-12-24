@@ -4,6 +4,7 @@
 backup/
 # this machine's pads
 sides.txt
+keymap.txt
 share-button.txt
 probe/probe-*.txt
 *.log

@@ -6,7 +6,7 @@ Help is welcome, especially from people with hardware or software the authors do
 
 - Run through `TEST-CHECKLIST.md` with your pads and Traktor, and report what works and what doesn't.
 - Try two pads at once (sides, swapping, sleep and wake).
-- Check FX, Flux, tempo master, keylock, loop size and move, and beat jump sizes in Traktor.
+- Check master tempo bend, Flux, tempo master, keylock, loop size, and beat jump (it follows the loop size) in Traktor.
 - Write a [Mixxx](https://mixxx.org) mapping. Mixxx runs on Linux, where Traktor does not.
 - Try the macOS or Linux build with your pad and report what `--list-pads` and `--dry-run` show.
 
@@ -40,11 +40,19 @@ powershell -ExecutionPolicy Bypass -File tools\build.ps1   # build, self-test, r
 | `Program.cs`, `PadId.cs` | command line and small shared pieces |
 | `Windows.cs`, `Devices.cs`, `WinMidi.cs` | Windows: main loop, pad identity and Share, MIDI output |
 | `portable/Host.cs`, `portable/Midi.cs` | macOS and Linux: SDL3 main loop, virtual MIDI ports |
+| `WebUi.cs`, `Http.cs`, `ui/index.html` | the web UI: command queue, state, remap storage; a small loopback HTTP server; the page |
 | `SelfTest.cs` | `--selftest`, fake pads and a fake MIDI output |
 
 ## Rules the code relies on
 
-- Every note-on gets a note-off on the same channel, before any deck change, browser enter or exit,
+- **Web UI threads:** the HTTP threads never touch `Hub` or `Mapper`. They queue a command that `WebUi.Tick` runs on the
+  host thread, and read text it published. Virtual pads are real `Mapper`s, so the note-off rule covers them too.
+- Remapping (`Keymap.Rebind`) only swaps digital buttons inside a context. LB stays shift. Generated files use the
+  defaults: `keymap.txt` is read only by `Host.Run`.
+- A new file in the root must be added to `build.bat`, `tools\build.ps1` and `portable/PadDeck.csproj`.
+
+- Every note-on gets a note-off on the same channel, before any deck change, browser enter or exit
+  (on the pad that asked; the other pad's held notes end when it lets go),
   side swap, disconnect or quit. No note is sent on twice. The random test checks this.
 - Every action in the table must be reachable from a pad.
 - **Note numbers follow declaration order** in `Actions` (deck and global counted separately), so add new

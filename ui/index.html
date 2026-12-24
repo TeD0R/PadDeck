@@ -1,0 +1,663 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PadDeck</title>
+<style>
+:root {
+  --bg: #0d1117; --panel: #161b22; --panel2: #1c232d; --line: #2b3441; --text: #e6edf3; --dim: #8b98a8;
+  --accent: #2dd4bf; --accent-dim: #134e4a; --good: #3fb950; --warn: #f0a63a; --bad: #f2555a;
+  --ca: #3fb950; --cb: #f2555a; --cx: #4c9aff; --cy: #f5c542;
+  --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; }
+body { background: var(--bg); color: var(--text); font: 14px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; display: flex; flex-direction: column; }
+button, select, input { font: inherit; color: inherit; }
+button { background: var(--panel2); border: 1px solid var(--line); border-radius: 6px; padding: 5px 11px; cursor: pointer; }
+button:hover { border-color: var(--dim); }
+button:focus-visible, select:focus-visible, input:focus-visible, [tabindex]:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+button.primary { background: var(--accent-dim); border-color: var(--accent); }
+button.danger { border-color: var(--bad); color: var(--bad); }
+button:disabled { opacity: .45; cursor: default; }
+select, input[type=text] { background: var(--bg); border: 1px solid var(--line); border-radius: 6px; padding: 5px 8px; }
+small, .dim { color: var(--dim); }
+
+header { display: flex; align-items: center; gap: 12px; padding: 10px 18px; border-bottom: 1px solid var(--line); background: var(--panel); flex-wrap: wrap; }
+header h1 { font-size: 17px; margin: 0 8px 0 0; letter-spacing: .5px; }
+header h1 b { color: var(--accent); }
+.chip { display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px; border: 1px solid var(--line); border-radius: 99px; background: var(--bg); font-size: 12.5px; white-space: nowrap; }
+.dot { width: 9px; height: 9px; border-radius: 50%; background: var(--dim); }
+.dot.good { background: var(--good); box-shadow: 0 0 6px var(--good); } .dot.bad { background: var(--bad); } .dot.warn { background: var(--warn); }
+.spacer { flex: 1; }
+.mode { display: inline-flex; border: 1px solid var(--line); border-radius: 99px; overflow: hidden; }
+.mode button { border: 0; border-radius: 0; background: var(--bg); padding: 3px 14px; font-size: 12.5px; letter-spacing: .6px; }
+.mode button.on.live { background: #12361f; color: var(--good); }
+.mode button.on.dry { background: #3b2a0b; color: var(--warn); }
+
+#alerts:empty { display: none; }
+#alerts { padding: 8px 18px 0; display: grid; gap: 6px; }
+.alert { padding: 7px 12px; border-radius: 6px; border: 1px solid #5c4415; background: #2a210d; color: #f6d28a; font-size: 13px; }
+.alert.bad { border-color: #6b2326; background: #2b1214; color: #ffb4b6; }
+.alert.info { border-color: var(--accent); background: var(--accent-dim); color: #b5f3ea; }
+
+nav { display: flex; gap: 2px; padding: 10px 18px 0; border-bottom: 1px solid var(--line); }
+nav button { border: 0; border-bottom: 2px solid transparent; border-radius: 6px 6px 0 0; background: none; padding: 7px 16px; color: var(--dim); }
+nav button[aria-selected=true] { color: var(--text); border-bottom-color: var(--accent); }
+
+main { flex: 1; overflow: auto; padding: 16px 18px 24px; }
+.tab { display: none; } .tab.show { display: block; }
+h2 { font-size: 12px; text-transform: uppercase; letter-spacing: 1.2px; color: var(--dim); margin: 18px 0 8px; font-weight: 600; }
+h2:first-child { margin-top: 0; }
+
+.decks { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
+.deck { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; position: relative; }
+.deck.focus { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent) inset; }
+.deck .letter { font-size: 30px; font-weight: 700; line-height: 1; }
+.deck .who { font-size: 12.5px; color: var(--dim); margin-top: 2px; min-height: 18px; }
+.deck .who.has { color: var(--text); }
+.deck dl { margin: 8px 0 0; display: grid; grid-template-columns: auto 1fr; gap: 1px 10px; font-size: 12.5px; }
+.deck dt { color: var(--dim); } .deck dd { margin: 0; text-align: right; }
+.tag { font-size: 11px; padding: 1px 7px; border-radius: 99px; border: 1px solid var(--line); color: var(--dim); }
+.tag.on { color: var(--accent); border-color: var(--accent); }
+.deck .tag { position: absolute; top: 10px; right: 10px; }
+
+.pads { display: grid; grid-template-columns: repeat(auto-fill, minmax(420px, 1fr)); gap: 12px; }
+.pad { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px 12px; }
+.pad.buzz { animation: buzz .12s linear 5; }
+@keyframes buzz { 0% { transform: translateX(-2px); } 50% { transform: translateX(2px); } }
+.pad header { padding: 0 0 8px; border: 0; background: none; gap: 6px; }
+.pad .title { font-weight: 600; margin-right: 4px; }
+.pad .actions { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 8px; align-items: center; }
+.pad svg { width: 100%; max-width: 440px; margin: 0 auto; height: auto; display: block; user-select: none; touch-action: none; }
+.pad .opts { display: flex; gap: 14px; align-items: center; font-size: 12.5px; color: var(--dim); flex-wrap: wrap; }
+.empty { border: 1px dashed var(--line); border-radius: 10px; padding: 24px; text-align: center; color: var(--dim); }
+
+/* the controller drawing */
+.body { fill: #1f2733; stroke: #3a4555; stroke-width: 2; }
+.ctl { fill: #2a3342; stroke: #4a566a; stroke-width: 1.5; transition: fill .05s; }
+.ctl.on { fill: var(--accent); stroke: #aef5ec; filter: drop-shadow(0 0 5px var(--accent)); }
+.ctl.a { stroke: var(--ca); } .ctl.a.on { fill: var(--ca); } .ctl.b { stroke: var(--cb); } .ctl.b.on { fill: var(--cb); }
+.ctl.x { stroke: var(--cx); } .ctl.x.on { fill: var(--cx); } .ctl.y { stroke: var(--cy); } .ctl.y.on { fill: var(--cy); }
+.lbl { fill: #c4cedb; font: 600 11px system-ui, sans-serif; text-anchor: middle; dominant-baseline: central; pointer-events: none; }
+.on + .lbl { fill: #04201c; }
+.trigfill { fill: var(--accent); pointer-events: none; }
+.base { fill: #151b24; stroke: #3a4555; stroke-width: 2; }
+.knob { fill: #384355; stroke: #5a6880; stroke-width: 2; }
+.interactive .ctl, .interactive .base { cursor: pointer; }
+.interactive .base { cursor: grab; }
+
+/* remap */
+.subtabs { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 12px; }
+.subtabs button[aria-selected=true] { background: var(--accent-dim); border-color: var(--accent); }
+.rows { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
+.row { display: grid; grid-template-columns: 150px 1fr auto; gap: 12px; align-items: center; padding: 8px 12px; border-top: 1px solid var(--line); }
+.row:first-child { border-top: 0; }
+.row.changed { background: #10282a; }
+.row.listening { background: #3b2a0b; }
+.keychip { font-family: var(--mono); font-size: 12.5px; padding: 2px 9px; border-radius: 6px; background: var(--bg); border: 1px solid var(--line); display: inline-block; }
+.row.changed .keychip { border-color: var(--accent); color: var(--accent); }
+.row .ctls { display: flex; gap: 6px; align-items: center; }
+.row .ctls select { max-width: 270px; }
+.fixed { color: var(--dim); font-size: 12.5px; }
+.toolbar { display: flex; gap: 10px; align-items: center; margin-bottom: 12px; flex-wrap: wrap; }
+
+/* setup */
+.card { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px; margin-bottom: 12px; max-width: 760px; }
+.card h3 { margin: 0 0 6px; font-size: 15px; }
+.card p { margin: 6px 0; color: var(--dim); }
+.form { display: flex; gap: 8px; margin-top: 8px; flex-wrap: wrap; }
+.form input { flex: 1; min-width: 200px; }
+table.kv { border-collapse: collapse; } table.kv td { padding: 2px 16px 2px 0; } table.kv td:first-child { color: var(--dim); }
+
+/* logs */
+footer { border-top: 1px solid var(--line); background: var(--panel); display: grid; grid-template-columns: 1fr 1fr; height: 190px; flex: none; }
+footer.collapsed { height: 34px; }
+.log { display: flex; flex-direction: column; min-width: 0; border-left: 1px solid var(--line); }
+.log:first-child { border-left: 0; }
+.log > div:first-child { display: flex; align-items: center; gap: 8px; padding: 5px 12px; font-size: 12px; color: var(--dim); text-transform: uppercase; letter-spacing: 1px; }
+.log .lines { flex: 1; overflow: auto; font: 12px/1.5 var(--mono); padding: 0 12px 6px; }
+footer.collapsed .lines { display: none; }
+.ln { white-space: pre-wrap; word-break: break-word; } .ln i { color: var(--dim); font-style: normal; margin-right: 8px; }
+.ln.on { color: var(--good); } .ln.off { color: var(--dim); } .ln.cc { color: var(--cx); } .ln.bad { color: var(--bad); }
+
+#toast { position: fixed; right: 18px; bottom: 210px; display: grid; gap: 6px; z-index: 5; }
+.t { background: var(--panel2); border: 1px solid var(--line); border-left: 3px solid var(--accent); padding: 8px 12px; border-radius: 6px; max-width: 380px; box-shadow: 0 6px 20px #0008; }
+.t.bad { border-left-color: var(--bad); }
+#lost { display: none; position: fixed; inset: 0; background: #0d1117e6; z-index: 10; align-items: center; justify-content: center; text-align: center; }
+#lost.show { display: flex; }
+@media (max-width: 900px) { .decks { grid-template-columns: repeat(2, 1fr); } footer { grid-template-columns: 1fr; height: 260px; } .row { grid-template-columns: 1fr; } .pads { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<header>
+  <h1>Pad<b>Deck</b></h1>
+  <span class="chip" id="midiChip" title="The MIDI port Traktor listens to"><span class="dot" id="midiDot"></span><span id="midiText">MIDI</span></span>
+  <span class="mode" id="mode" role="group" aria-label="Output">
+    <button id="modeLive" class="live" title="Send MIDI to Traktor">LIVE</button><button id="modeDry" class="dry" title="Nothing is sent. Pads and the log still work">DRY RUN</button>
+  </span>
+  <span class="chip" id="shareChip" title="Without a Share button, View + Menu together do browser mode"><span class="dot" id="shareDot"></span>Share</span>
+  <span class="spacer"></span>
+  <button class="danger" id="panic" title="Let go of every held note and close browser mode">Release everything</button>
+</header>
+<div id="alerts" aria-live="polite"></div>
+<nav role="tablist">
+  <button role="tab" data-tab="live" aria-selected="true">Live</button>
+  <button role="tab" data-tab="remap" aria-selected="false">Remap</button>
+  <button role="tab" data-tab="setup" aria-selected="false">Setup</button>
+</nav>
+<main>
+  <section class="tab show" id="tab-live">
+    <h2>Decks</h2>
+    <div class="decks" id="decks"></div>
+    <h2>Pads</h2>
+    <div class="toolbar"><button id="addVirtual">+ Add virtual pad</button><small>Click the drawing to press buttons, drag the left stick. Nothing here needs a real pad.</small></div>
+    <div class="pads" id="pads"></div>
+  </section>
+
+  <section class="tab" id="tab-remap">
+    <div class="toolbar">
+      <div class="subtabs" id="ctxTabs" role="tablist"></div>
+      <span class="spacer"></span>
+      <button id="resetKeys">Reset all to defaults</button>
+    </div>
+    <p class="dim" style="margin-top:0">Changes are saved at once and used by every pad. Traktor needs no re-import: only which pad button does what changes. Moving a control onto a busy button swaps the two.</p>
+    <div class="rows" id="rows"></div>
+  </section>
+
+  <section class="tab" id="tab-setup">
+    <div class="card">
+      <h3>Output</h3>
+      <p>In dry run PadDeck reads the pads and shows what it would send, but sends nothing to MIDI.</p>
+      <div class="mode" id="mode2" role="group"><button id="modeLive2" class="live">LIVE</button><button id="modeDry2" class="dry">DRY RUN</button></div>
+    </div>
+    <div class="card">
+      <h3>MIDI port</h3>
+      <p id="portInfo"></p>
+      <form class="form" id="portForm"><input type="text" id="portName" aria-label="MIDI port name" maxlength="80" spellcheck="false"><button class="primary">Use this port</button></form>
+    </div>
+    <div class="card">
+      <h3>This session</h3>
+      <table class="kv" id="sessionInfo"></table>
+    </div>
+  </section>
+</main>
+<footer id="logs">
+  <div class="log"><div>MIDI out <button id="clearMidi" style="padding:1px 8px">clear</button><span class="spacer"></span><button id="collapse" style="padding:1px 8px">hide logs</button></div><div class="lines" id="midiLog"></div></div>
+  <div class="log"><div>Events <button id="clearEvents" style="padding:1px 8px">clear</button></div><div class="lines" id="eventLog"></div></div>
+</footer>
+<div id="toast" aria-live="polite"></div>
+<div id="lost"><div><h2 style="font-size:18px;color:var(--text)">PadDeck is not answering</h2><p class="dim">It may have been closed. This page keeps trying.</p></div></div>
+
+<script>
+"use strict";
+const NS = "http://www.w3.org/2000/svg";
+const $ = id => document.getElementById(id);
+const BITS = { Up: 0x1, Down: 0x2, Left: 0x4, Right: 0x8, Menu: 0x10, View: 0x20, L3: 0x40, R3: 0x80, LB: 0x100, RB: 0x200, Guide: 0x400, Share: 0x800, A: 0x1000, B: 0x2000, X: 0x4000, Y: 0x8000 };
+const FRIENDLY = { A: "A", B: "B", X: "X", Y: "Y", Up: "D-pad up", Down: "D-pad down", Left: "D-pad left", Right: "D-pad right", RB: "RB", L3: "Left stick click", R3: "Right stick click", LB: "LB" };
+const TOKENS = ["A", "B", "X", "Y", "Up", "Down", "Left", "Right", "RB", "L3", "R3"];
+const CTX = [["Deck", "Deck mode"], ["Shift", "Shift (hold LB)"], ["Browser", "Browser mode"], ["BrowserShift", "Browser + LB"], ["Global", "Anytime (fixed)"]];
+
+let S = null, K = null, lostSince = 0, ctxShown = "Deck", listening = null;
+
+function h(tag, attrs, ...kids) {
+  const e = document.createElement(tag);
+  for (const k in attrs || {}) {
+    const v = attrs[k];
+    if (k.startsWith("on")) e.addEventListener(k.slice(2), v);
+    else if (v === true) e.setAttribute(k, "");
+    else if (v !== false && v != null) e.setAttribute(k, v);
+  }
+  for (const kid of kids.flat()) if (kid != null && kid !== false) e.append(kid.nodeType ? kid : document.createTextNode(kid));
+  return e;
+}
+function sv(tag, attrs, ...kids) {
+  const e = document.createElementNS(NS, tag);
+  for (const k in attrs || {}) e.setAttribute(k, attrs[k]);
+  for (const kid of kids) if (kid) e.append(kid);
+  return e;
+}
+function toast(text, bad) {
+  const t = h("div", { class: "t" + (bad ? " bad" : ""), role: "status" }, text);
+  $("toast").append(t);
+  setTimeout(() => t.remove(), bad ? 6000 : 3500);
+}
+
+/* ------------------------------------------------------------------ talking to PadDeck */
+let chain = Promise.resolve();
+async function post(body) {
+  const r = await fetch("/cmd", { method: "POST", headers: { "X-PadDeck": "1", "Content-Type": "application/json" }, body: JSON.stringify(body) });
+  return r.json();
+}
+// Button presses go out one after the other, so a release can never overtake its press.
+function send(body) {
+  chain = chain.then(() => post(body)).catch(() => {});
+  return chain;
+}
+async function ask(body, okText) {
+  try {
+    const r = await post(body);
+    if (!r.ok) toast(r.error || "That did not work", true);
+    else if (okText) toast(okText);
+    return r.ok;
+  } catch (e) { toast("PadDeck did not answer", true); return false; }
+}
+
+async function pollState() {
+  let delay = document.hidden ? 300 : 50;
+  try {
+    const r = await fetch("/state", { cache: "no-store" });
+    S = await r.json();
+    lostSince = 0;
+    $("lost").classList.remove("show");
+    if (!S.starting) onState();
+  } catch (e) {
+    lostSince = lostSince || Date.now();
+    if (Date.now() - lostSince > 1500) $("lost").classList.add("show");
+    delay = 1000;
+  }
+  setTimeout(pollState, delay);
+}
+
+async function loadKeymap() {
+  try { K = await (await fetch("/keymap", { cache: "no-store" })).json(); renderRemap(); } catch (e) { }
+}
+
+/* ------------------------------------------------------------------ the controller drawing */
+function padSvg(interactive, padId) {
+  const parts = {};
+  const g = sv("svg", { viewBox: "0 0 480 310", role: "img", "aria-label": "Controller" });
+  g.append(sv("path", { class: "body", d: "M95 72 H385 C440 72 470 130 472 205 C474 262 450 296 415 296 C385 296 372 272 350 264 H130 C108 272 95 296 65 296 C30 296 6 262 8 205 C10 130 40 72 95 72 Z" }));
+  const label = (x, y, t) => sv("text", { class: "lbl", x, y }, document.createTextNode(t));
+  const add = (name, shape, text, tx, ty, cls) => {
+    shape.setAttribute("class", "ctl" + (cls ? " " + cls : ""));
+    shape.dataset.b = name;
+    g.append(shape);
+    if (text) g.append(label(tx, ty, text));
+    parts[name] = shape;
+  };
+  // triggers: the fill rises with the pressure
+  for (const [name, x] of [["LT", 70], ["RT", 320]]) {
+    add(name, sv("rect", { x, y: 8, width: 90, height: 28, rx: 8 }), null);
+    const fill = sv("rect", { class: "trigfill", x: x + 2, y: 34, width: 86, height: 0, rx: 6 });
+    g.append(fill);
+    parts[name + "fill"] = fill;
+    g.append(label(x + 45, 22, name));
+  }
+  add("LB", sv("rect", { x: 62, y: 42, width: 106, height: 20, rx: 9 }), "LB", 115, 52);
+  add("RB", sv("rect", { x: 312, y: 42, width: 106, height: 20, rx: 9 }), "RB", 365, 52);
+
+  const stick = sv("g", {});
+  const base = sv("circle", { class: "base", cx: 125, cy: 120, r: 36 });
+  const knob = sv("circle", { class: "knob", cx: 125, cy: 120, r: 20, "pointer-events": "none" });
+  stick.append(base, knob);
+  g.append(stick);
+  parts.knob = knob; parts.stickBase = base;
+  add("L3", sv("circle", { cx: 125, cy: 168, r: 10 }), "L3", 125, 168);
+
+  // d-pad
+  const c = { x: 190, y: 210 };
+  add("Up", sv("rect", { x: c.x - 13, y: c.y - 39, width: 26, height: 26, rx: 4 }), "▲", c.x, c.y - 26);
+  add("Down", sv("rect", { x: c.x - 13, y: c.y + 13, width: 26, height: 26, rx: 4 }), "▼", c.x, c.y + 26);
+  add("Left", sv("rect", { x: c.x - 39, y: c.y - 13, width: 26, height: 26, rx: 4 }), "◀", c.x - 26, c.y);
+  add("Right", sv("rect", { x: c.x + 13, y: c.y - 13, width: 26, height: 26, rx: 4 }), "▶", c.x + 26, c.y);
+
+  const rs = sv("circle", { class: "base", cx: 292, cy: 205, r: 30, "pointer-events": "none" });
+  g.append(rs);
+  add("R3", sv("circle", { cx: 292, cy: 205, r: 14 }), "R3", 292, 205);
+
+  add("Y", sv("circle", { cx: 360, cy: 92, r: 15 }), "Y", 360, 92, "y");
+  add("X", sv("circle", { cx: 331, cy: 120, r: 15 }), "X", 331, 120, "x");
+  add("B", sv("circle", { cx: 389, cy: 120, r: 15 }), "B", 389, 120, "b");
+  add("A", sv("circle", { cx: 360, cy: 148, r: 15 }), "A", 360, 148, "a");
+
+  add("View", sv("circle", { cx: 207, cy: 118, r: 9 }), null);
+  add("Menu", sv("circle", { cx: 273, cy: 118, r: 9 }), null);
+  g.append(label(207, 136, "View"), label(273, 136, "Menu"));
+  add("Guide", sv("circle", { cx: 240, cy: 86, r: 14 }), "✕", 240, 86);
+  add("Share", sv("rect", { x: 228, y: 150, width: 24, height: 12, rx: 5 }), null);
+  g.append(label(240, 174, "Share"));
+
+  if (interactive) {
+    g.classList.add("interactive");
+    wireVirtual(g, parts, padId);
+  }
+  return { svg: g, parts };
+}
+
+/* ------------------------------------------------------------------ virtual pads: mouse, touch and keyboard */
+const pressed = {};            // padId -> Set of button names held from this page
+const stickNow = {};           // padId -> {lx, ly}
+let pressure = 255;
+
+function press(padId, name, down) {
+  const set = pressed[padId] || (pressed[padId] = new Set());
+  if (down === set.has(name)) return;
+  down ? set.add(name) : set.delete(name);
+  if (name === "Guide") { if (down) ask({ c: "claim", p: padId }); return; }
+  const m = { c: "btn", p: padId, b: name, d: down ? 1 : 0 };
+  if (name === "LT" || name === "RT") m.v = pressure;
+  send(m);
+}
+let axisTimer = 0, axisPending = null;
+function axis(padId, lx, ly) {
+  stickNow[padId] = { lx, ly };
+  axisPending = { c: "axis", p: padId, lx, ly };
+  if (axisTimer) return;
+  axisTimer = setTimeout(() => { axisTimer = 0; const m = axisPending; axisPending = null; if (m) send(m); }, 30);
+}
+function flushAxis(padId) {
+  clearTimeout(axisTimer); axisTimer = 0;
+  const s = stickNow[padId] || { lx: 0, ly: 0 };
+  send({ c: "axis", p: padId, lx: s.lx, ly: s.ly });
+  axisPending = null;
+}
+function releaseVirtual() {
+  for (const id in pressed) for (const name of [...pressed[id]]) press(+id, name, false);
+  for (const id in stickNow) if (stickNow[id].lx || stickNow[id].ly) { stickNow[id] = { lx: 0, ly: 0 }; flushAxis(+id); }
+}
+
+function wireVirtual(svg, parts, padId) {
+  for (const name of Object.keys(BITS).concat(["LT", "RT"])) {
+    const el = parts[name];
+    if (!el) continue;
+    el.addEventListener("pointerdown", e => { e.preventDefault(); el.setPointerCapture(e.pointerId); press(padId, name, true); });
+    const up = () => press(padId, name, false);
+    el.addEventListener("pointerup", up);
+    el.addEventListener("pointercancel", up);
+    el.addEventListener("lostpointercapture", up);
+  }
+  const base = parts.stickBase, R = 36;
+  const move = e => {
+    const pt = svg.createSVGPoint(); pt.x = e.clientX; pt.y = e.clientY;
+    const p = pt.matrixTransform(svg.getScreenCTM().inverse());
+    let dx = p.x - 125, dy = p.y - 120;
+    const len = Math.hypot(dx, dy);
+    if (len > R) { dx = dx / len * R; dy = dy / len * R; }
+    axis(padId, Math.round(dx / R * 32767), Math.round(-dy / R * 32767));
+  };
+  base.addEventListener("pointerdown", e => { e.preventDefault(); base.setPointerCapture(e.pointerId); base.dataset.drag = "1"; move(e); });
+  base.addEventListener("pointermove", e => { if (base.dataset.drag) move(e); });
+  const end = () => { if (!base.dataset.drag) return; delete base.dataset.drag; stickNow[padId] = { lx: 0, ly: 0 }; flushAxis(padId); };
+  base.addEventListener("pointerup", end);
+  base.addEventListener("pointercancel", end);
+  base.addEventListener("lostpointercapture", end);
+}
+
+const KEYS = { ArrowUp: "Up", ArrowDown: "Down", ArrowLeft: "Left", ArrowRight: "Right", z: "A", x: "B", c: "X", v: "Y", q: "LB", e: "RB", "1": "LT", "2": "RT", Enter: "Menu", Backspace: "View", b: "Share", g: "Guide" };
+const STICK = { w: [0, 1], s: [0, -1], a: [-1, 0], d: [1, 0] };
+const keysDown = new Set();
+let kbdPadId = null;       // the virtual pad the keyboard plays, if any
+function keyboardPad() { return S && kbdPadId != null ? S.pads.find(p => p.id === kbdPadId) : null; }
+function stickFromKeys(padId) {
+  let x = 0, y = 0;
+  for (const k of keysDown) if (STICK[k]) { x += STICK[k][0]; y += STICK[k][1]; }
+  axis(padId, Math.max(-1, Math.min(1, x)) * 32767, Math.max(-1, Math.min(1, y)) * 32767);
+}
+addEventListener("keydown", e => {
+  if (e.repeat || e.ctrlKey || e.metaKey || e.altKey || /^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName)) return;
+  const pad = keyboardPad(); if (!pad) return;
+  const k = e.key.length === 1 ? e.key.toLowerCase() : e.key;
+  if (KEYS[k]) { e.preventDefault(); press(pad.id, KEYS[k], true); }
+  else if (STICK[k]) { e.preventDefault(); keysDown.add(k); stickFromKeys(pad.id); }
+});
+addEventListener("keyup", e => {
+  const pad = keyboardPad(); if (!pad) return;
+  const k = e.key.length === 1 ? e.key.toLowerCase() : e.key;
+  if (KEYS[k]) press(pad.id, KEYS[k], false);
+  else if (STICK[k]) { keysDown.delete(k); stickFromKeys(pad.id); }
+});
+addEventListener("blur", () => { keysDown.clear(); releaseVirtual(); stopListening(); });
+document.addEventListener("visibilitychange", () => { if (document.hidden) { keysDown.clear(); releaseVirtual(); stopListening(); } });
+addEventListener("pagehide", () => { keysDown.clear(); releaseVirtual(); });
+
+/* ------------------------------------------------------------------ rendering the live state */
+const padEls = new Map();
+
+function onState() {
+  const dry = !!S.dry;
+  for (const id of ["modeLive", "modeLive2"]) { $(id).classList.toggle("on", !dry); }
+  for (const id of ["modeDry", "modeDry2"]) { $(id).classList.toggle("on", dry); }
+  for (const id of ["modeLive", "modeLive2", "modeDry", "modeDry2"]) $(id).setAttribute("aria-pressed", String($(id).classList.contains("on")));
+  const midiDot = $("midiDot");
+  midiDot.className = "dot " + (dry ? "warn" : S.midiOpen ? "good" : "bad");
+  $("midiText").textContent = dry ? "Dry run" : S.midiOpen ? "MIDI " + S.port : "MIDI " + S.port + " not open";
+  $("shareDot").className = "dot " + (S.share ? "good" : "");
+  $("shareChip").title = S.share ? "Share button works: it toggles browser mode" : "No Share button seen. View + Menu together does browser mode";
+
+  const alerts = $("alerts");
+  const lines = S.warn.slice();
+  if (S.learning) lines.unshift("Listening: pads do nothing until you press a button or this times out.");
+  const key = lines.join("\n");
+  if (alerts.dataset.key !== key) {
+    alerts.dataset.key = key;
+    alerts.replaceChildren(...lines.map(t => h("div", { class: "alert" + (t.startsWith("Listening") ? " info" : "") }, t)));
+  }
+
+  renderDecks();
+  renderPads();
+  renderSetup();
+  if (K === null || K.v !== S.kver) loadKeymap();
+  if (listening && S.learned) finishListening(S.learned);
+  if (listening && Date.now() > listening.until) stopListening();
+}
+
+const deckEls = [];
+function renderDecks() {
+  const root = $("decks");
+  if (!deckEls.length) {
+    for (let i = 0; i < 4; i++) {
+      const e = { root: h("div", { class: "deck" }), who: h("div", { class: "who" }), tag: h("span", { class: "tag" }), loop: h("dd"), sync: h("dd") };
+      e.root.append(h("div", { class: "letter" }, "ABCD"[i]), e.tag, e.who,
+        h("dl", {}, h("dt", { title: "PadDeck cannot hear Traktor: this is what it last asked for" }, "Loop asked"), e.loop, h("dt", { title: "PadDeck cannot hear Traktor: this is what it last asked for" }, "Sync asked"), e.sync));
+      deckEls.push(e); root.append(e.root);
+    }
+  }
+  S.decks.forEach((d, i) => {
+    const e = deckEls[i], pad = S.pads.find(p => p.id === d.pad);
+    e.root.classList.toggle("focus", S.focus === i);
+    e.who.textContent = pad ? pad.name + " (" + pad.side.toLowerCase() + ")" : "no pad on this deck";
+    e.who.classList.toggle("has", !!pad);
+    const browsing = pad && pad.browsing;
+    e.tag.textContent = browsing ? "browsing" : S.focus === i ? "focus" : "";
+    e.tag.className = "tag" + (browsing || S.focus === i ? " on" : "");
+    e.tag.hidden = !(browsing || S.focus === i);
+    e.loop.textContent = d.loop ? "on" : "off";
+    e.sync.textContent = d.sync ? "on" : "not yet";
+  });
+}
+
+function renderPads() {
+  const root = $("pads");
+  const ids = new Set(S.pads.map(p => p.id));
+  for (const [id, el] of padEls) if (!ids.has(id)) { el.root.remove(); padEls.delete(id); delete pressed[id]; delete stickNow[id]; if (kbdPadId === id) kbdPadId = null; }
+  S.pads.forEach(p => {
+    let el = padEls.get(p.id);
+    if (!el) { el = makePad(p); padEls.set(p.id, el); root.append(el.root); }
+    updatePad(el, p);
+  });
+  let empty = $("noPads");
+  if (!S.pads.length && !empty) { root.append(h("div", { class: "empty", id: "noPads" }, "No pads yet. Connect an Xbox pad, or add a virtual pad to try things out.")); }
+  else if (S.pads.length && empty) empty.remove();
+}
+
+function makePad(p) {
+  const drawing = padSvg(!!p.virtual, p.id);
+  const el = { parts: drawing.parts, title: h("span", { class: "title" }), side: h("span", { class: "tag" }), deck: h("span", { class: "tag" }), mode: h("span", { class: "tag" }) };
+  el.claim = h("button", { onclick: () => ask({ c: "claim", p: p.id }) }, "Claim side");
+  el.buzz = h("button", { onclick: () => ask({ c: "buzz", p: p.id }), title: "Rumble this pad so you can tell which one it is" }, "Buzz");
+  const actions = h("div", { class: "actions" }, el.claim, el.buzz);
+  if (p.virtual) {
+    // Focus goes back to the page after a click, so the keys play the pad instead of toggling the checkbox.
+    const kbd = h("input", { type: "checkbox", class: "kbd", onchange: e => {
+      document.querySelectorAll(".kbd").forEach(o => { if (o !== e.target) o.checked = false; });
+      kbdPadId = e.target.checked ? p.id : null;
+      e.target.blur();
+    } });
+    const range = h("input", { type: "range", min: 10, max: 100, value: 100, "aria-label": "Trigger pressure", oninput: e => { pressure = Math.round(e.target.value * 2.55); }, onchange: e => e.target.blur() });
+    actions.append(h("button", { class: "danger", onclick: () => ask({ c: "vpad.remove", p: p.id }) }, "Remove"),
+      h("span", { class: "opts" }, h("label", { title: "Arrows = d-pad, Z X C V = A B X Y, Q E = LB RB, 1 2 = LT RT, WASD = left stick, Enter = Menu, Backspace = View, B = Share, G = Xbox button" }, kbd, " keyboard"),
+        h("label", {}, "trigger pressure ", range)));
+  }
+  el.root = h("div", { class: "pad" }, h("header", {}, el.title, el.side, el.deck, el.mode), drawing.svg, actions);
+  return el;
+}
+
+function updatePad(el, p) {
+  el.title.textContent = p.name;
+  el.side.textContent = p.side === "None" ? "no side" : p.side.toLowerCase() + " pad";
+  el.side.classList.toggle("on", p.side !== "None");
+  el.deck.textContent = p.side === "None" ? "" : "deck " + "ABCD"[p.deck];
+  el.deck.hidden = p.side === "None";
+  el.mode.textContent = p.browsing ? (p.tree ? "browser: folders" : "browser: tracks") : "deck mode";
+  el.mode.classList.toggle("on", !!p.browsing);
+  el.claim.textContent = p.side === "None" ? "Claim side" : "Swap side";
+  el.root.classList.toggle("buzz", !!p.buzz);
+  for (const name in BITS) if (el.parts[name]) el.parts[name].classList.toggle("on", !!(p.b & BITS[name]));
+  for (const [t, v] of [["LT", p.lt], ["RT", p.rt]]) {
+    el.parts[t].classList.toggle("on", v > 128);
+    const hgt = Math.round(v / 255 * 26);
+    el.parts[t + "fill"].setAttribute("height", hgt);
+    el.parts[t + "fill"].setAttribute("y", 34 - hgt);
+  }
+  el.parts.knob.setAttribute("cx", 125 + p.lx / 32768 * 16);
+  el.parts.knob.setAttribute("cy", 120 - p.ly / 32768 * 16);
+}
+
+/* ------------------------------------------------------------------ remap */
+function ctxTitle(ctx) { return (CTX.find(c => c[0] === ctx) || [0, ctx])[1]; }
+function controlName(b) {
+  const prefix = b.ctx === "Shift" || b.ctx === "BrowserShift" ? "LB + " : "";
+  return prefix + b.name;
+}
+
+function renderRemap() {
+  if (!K) return;
+  const tabs = $("ctxTabs");
+  tabs.replaceChildren(...CTX.map(([ctx, title]) => h("button", { role: "tab", "aria-selected": String(ctx === ctxShown), onclick: () => { ctxShown = ctx; stopListening(); renderRemap(); } }, title)));
+  $("resetKeys").disabled = !K.custom;
+  const binds = K.binds.filter(b => b.ctx === ctxShown);
+  const rows = $("rows");
+  rows.replaceChildren(...binds.map(b => remapRow(b, binds)));
+  if (!binds.length) rows.append(h("div", { class: "row" }, "Nothing here."));
+}
+
+function remapRow(b, binds) {
+  const changed = b.re && b.tok !== b.defTok;
+  const isListening = listening && listening.ctx === b.ctx && listening.a === b.a;
+  const row = h("div", { class: "row" + (changed ? " changed" : "") + (isListening ? " listening" : "") });
+  row.append(h("div", {}, h("span", { class: "keychip" }, controlName(b)), changed ? h("div", { class: "dim", style: "font-size:11.5px;margin-top:2px" }, "default: " + b.defName) : null));
+  row.append(h("div", {}, b.help));
+  if (!b.re) { row.append(h("div", { class: "fixed" }, b.a === "@shift" ? "fixed: the shift button" : "fixed")); return row; }
+  const sel = h("select", { "aria-label": "Button for: " + b.help, onchange: e => rebind(b, e.target.value) },
+    TOKENS.map(t => {
+      const other = binds.find(o => o.re && o !== b && o.tok === t);
+      return h("option", { value: t, selected: t === b.tok }, FRIENDLY[t] + (t === b.tok ? "" : other ? "  (swaps with: " + other.help.slice(0, 30) + ")" : "  (free)"));
+    }));
+  const listen = h("button", { onclick: () => isListening ? stopListening() : startListening(b), title: "Press the button on a pad you want to use" }, isListening ? "Cancel (Esc)" : "Press a button…");
+  const reset = h("button", { title: "Back to " + b.defName, disabled: !changed, "aria-label": "Restore default", onclick: () => rebind(b, b.defTok) }, "↺");
+  row.append(h("div", { class: "ctls" }, sel, listen, reset));
+  return row;
+}
+
+async function rebind(b, to) {
+  const ok = await ask({ c: "rebind", ctx: b.ctx, action: b.a, to });
+  if (ok) await loadKeymap(); else renderRemap();
+}
+function startListening(b) {
+  listening = { ctx: b.ctx, a: b.a, until: Date.now() + 9000 };
+  ask({ c: "learn", on: 1 });
+  clearInterval(listening.timer);
+  listening.timer = setInterval(() => { if (listening) ask({ c: "learn", on: 1 }); }, 2500);
+  renderRemap();
+}
+function stopListening() {
+  if (!listening) return;
+  clearInterval(listening.timer);
+  listening = null;
+  send({ c: "learn", on: 0 });
+  renderRemap();
+}
+async function finishListening(token) {
+  const l = listening;
+  stopListening();
+  if (token === "LB") { toast("LB is the shift button and cannot be used here.", true); return; }
+  const b = K.binds.find(x => x.ctx === l.ctx && x.a === l.a);
+  if (b) await rebind(b, token);
+}
+addEventListener("keydown", e => { if (e.key === "Escape") stopListening(); });
+
+/* ------------------------------------------------------------------ setup */
+function renderSetup() {
+  const info = $("portInfo");
+  const text = S.dry ? "Dry run is on: nothing is sent. Port '" + S.port + "' will be used when you go live."
+    : S.midiOpen ? "Connected to '" + S.port + "'. In Traktor, choose this as the In-Port of the PadDeck device."
+    : (S.problem || "Waiting for a MIDI port named '" + S.port + "'.");
+  if (info.textContent !== text) info.textContent = text;
+  if (document.activeElement !== $("portName") && !$("portName").dataset.edited) $("portName").value = S.port;
+  const rows = [["Platform", S.platform], ["Pads connected", S.pads.filter(p => !p.virtual).length + (S.pads.some(p => p.virtual) ? " (+ virtual)" : "")],
+    ["Share button", S.share ? "working" : "not seen: View + Menu together does browser mode"],
+    ["Two-pad mode", S.two ? "on: View and Menu pick the top and bottom deck of each pad's side" : "off: View = deck A, Menu = deck B"],
+    ["Browser preview", S.preview ? "playing" : "off"]];
+  const t = $("sessionInfo"), key = JSON.stringify(rows);
+  if (t.dataset.key !== key) { t.dataset.key = key; t.replaceChildren(...rows.map(r => h("tr", {}, h("td", {}, r[0]), h("td", {}, r[1])))); }
+}
+
+/* ------------------------------------------------------------------ logs */
+const logs = { midi: { since: 0, rows: new Map(), el: null }, events: { since: 0, rows: new Map(), el: null } };
+logs.midi.el = $("midiLog"); logs.events.el = $("eventLog");
+function fmt(t) { return (t / 1000).toFixed(1).padStart(6, " "); }
+function applyLog(log, data) {
+  const el = log.el, stick = el.scrollTop + el.clientHeight >= el.scrollHeight - 12;
+  log.since = data.rev;
+  for (const it of data.items) {
+    const text = (it.k === "on" ? "▲ " : it.k === "off" ? "▽ " : it.k === "cc" ? "~ " : "") + it.x + (it.n > 1 && it.k === "cc" ? "  ×" + it.n : "");
+    let row = log.rows.get(it.s);
+    if (!row) {
+      row = h("div", { class: "ln " + (it.bad ? "bad" : it.k) });
+      row.append(h("i", {}, fmt(it.t)), document.createTextNode(""));
+      log.rows.set(it.s, row);
+      el.append(row);
+    }
+    row.lastChild.textContent = text + (it.bad ? "  (not sent)" : "");
+    row.firstChild.textContent = fmt(it.t);
+  }
+  while (el.childElementCount > 250) { const first = el.firstElementChild; for (const [k, v] of log.rows) if (v === first) log.rows.delete(k); first.remove(); }
+  if (stick) el.scrollTop = el.scrollHeight;
+}
+async function pollLog() {
+  try {
+    const d = await (await fetch("/log?m=" + logs.midi.since + "&e=" + logs.events.since, { cache: "no-store" })).json();
+    applyLog(logs.midi, d.midi); applyLog(logs.events, d.events);
+  } catch (e) { }
+  setTimeout(pollLog, document.hidden ? 1000 : 200);
+}
+function clearLog(log) { log.rows.clear(); log.el.replaceChildren(); }
+
+/* ------------------------------------------------------------------ wiring */
+document.querySelectorAll("nav button").forEach(b => b.addEventListener("click", () => {
+  document.querySelectorAll("nav button").forEach(x => x.setAttribute("aria-selected", String(x === b)));
+  document.querySelectorAll(".tab").forEach(t => t.classList.toggle("show", t.id === "tab-" + b.dataset.tab));
+  if (b.dataset.tab !== "remap") stopListening();
+}));
+for (const id of ["modeLive", "modeLive2"]) $(id).onclick = () => ask({ c: "dry", on: 0 });
+for (const id of ["modeDry", "modeDry2"]) $(id).onclick = () => ask({ c: "dry", on: 1 });
+$("panic").onclick = () => { releaseVirtual(); ask({ c: "panic" }, "Everything released"); };
+$("addVirtual").onclick = () => {
+  if (S && S.pads.some(p => !p.virtual) && !S.two &&
+      !confirm("A real pad is connected. With two pads PadDeck changes what View and Menu do (they pick the top and bottom deck) until the virtual pad is removed.\n\nAdd the virtual pad anyway?")) return;
+  ask({ c: "vpad.add" });
+};
+$("resetKeys").onclick = () => { if (confirm("Put every button back to its default?")) ask({ c: "keymap.reset" }, "Buttons are back to the defaults"); };
+$("portName").addEventListener("input", e => { e.target.dataset.edited = "1"; });
+$("portForm").onsubmit = async e => { e.preventDefault(); if (await ask({ c: "port", name: $("portName").value }, "MIDI port changed")) delete $("portName").dataset.edited; };
+$("clearMidi").onclick = () => clearLog(logs.midi);
+$("clearEvents").onclick = () => clearLog(logs.events);
+$("collapse").onclick = e => { const c = $("logs").classList.toggle("collapsed"); e.target.textContent = c ? "show logs" : "hide logs"; };
+
+pollState();
+pollLog();
+</script>
+</body>
+</html>

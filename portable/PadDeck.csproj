@@ -13,7 +13,12 @@
 
   <ItemGroup>
     <Compile Include="*.cs" />
-    <Compile Include="../Actions.cs;../Tsi.cs;../PadId.cs;../Program.cs;../WinMidi.cs;../Keymap.cs;../Mapper.cs;../SelfTest.cs" />
+    <Compile Include="../Actions.cs;../Tsi.cs;../PadId.cs;../Program.cs;../WinMidi.cs;../Keymap.cs;../Mapper.cs;../SelfTest.cs;../Http.cs;../WebUi.cs" />
+  </ItemGroup>
+
+  <!-- The web UI page, next to the program. -->
+  <ItemGroup>
+    <Content Include="../ui/index.html" Link="ui/index.html" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
   <ItemGroup>

@@ -9,7 +9,7 @@ Traktor cannot read gamepads itself. PadDeck reads them and sends MIDI, and ship
 
 - **One pad:** View = deck A, Menu = deck B (LB + View / Menu = C / D).
 - **Two pads:** left pad = decks A / C, right pad = decks B / D.
-- Play, cue, sync, loops, beat jumps, hot cues, FX on the triggers and a browser mode. All controls:
+- Play, cue, sync, loops, beat jumps, master tempo bend, hot cues and a browser mode. All controls:
   **[CHEATSHEET.md](CHEATSHEET.md)**.
 
 ## Status
@@ -26,7 +26,7 @@ What has been tried, on Windows:
 |---|---|
 | One Xbox Series pad over Bluetooth | A second pad, side swapping, sleep and wake, USB |
 | Browser mode, scrolling, load | Folder tree, preview |
-| Play, cue, CUP, hot cues, looping with Y, sync on by default and X to snap | FX, Flux, tempo master, keylock, loop size and move, beat jump sizes, the one-beat stick flick |
+| Play, cue, CUP, hot cues, looping on X, sync on by default and Y to snap | Master tempo bend, Flux, tempo master, keylock, loop size, beat jump by the loop size, the one-beat stick flick |
 
 The right-hand column passes the self-test, which proves what is sent, not what Traktor does with it.
 Reports either way are very welcome.
@@ -68,6 +68,19 @@ git clone https://github.com/TeD0R/PadDeck.git && cd PadDeck
   may help.
 - If the Xbox button never arrives, start with `--auto-claim`: the first pad becomes the left one.
 - Sides are remembered in `PadDeck/sides.txt` under your configuration folder.
+
+## Web UI
+
+PadDeck serves a page at **http://localhost:8765/** while it runs (`--open` opens it for you, `--ui-port N` changes
+the port, `--no-ui` turns it off). It listens on this computer only.
+
+- **Live:** every pad drawn with its buttons, sticks and triggers lit as you press them, the four decks, and the
+  MIDI being sent. Claim or swap a pad's side, or make it buzz to tell which one it is.
+- **Virtual pads:** click the drawing (or use the keyboard) to play a pad that is not there. Good for trying the
+  Traktor mapping without hands on a pad.
+- **Remap:** move a control to another button, or press "Press a button..." and then the button on a pad. Saved in
+  `keymap.txt` next to `sides.txt`. Traktor's mapping does not change, so there is no re-import.
+- **Setup:** dry run on and off while running, and the MIDI port name.
 
 ## Good to know
 

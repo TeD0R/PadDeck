@@ -1,6 +1,8 @@
 // PadDeck.exe --selftest : drives two fake pads through the mapper.
 using System;
 using System.Collections.Generic;
+using System.IO;
+using System.Threading;
 
 namespace PadDeck
 {
@@ -40,7 +42,10 @@ namespace PadDeck
 
         static PadInput P(int buttons = 0, byte lt = 0, byte rt = 0, short lx = 0, short ly = 0)
         {
-            return new PadInput { Buttons = buttons, LT = lt, RT = rt, LX = lx, LY = ly };
+            // Btn.LT / Btn.RT in the buttons mean "pressed all the way in"
+            if ((buttons & Btn.LT) != 0) lt = 255;
+            if ((buttons & Btn.RT) != 0) rt = 255;
+            return new PadInput { Buttons = buttons & ~(Btn.LT | Btn.RT), LT = lt, RT = rt, LX = lx, LY = ly };
         }
         static string Step(Mapper m, PadInput p, long advance = 10) { now += advance; m.Update(p, now); return cap.Take(); }
         static string Click(Mapper m, int buttons) { var a = Step(m, P(buttons)); var b = Step(m, P()); return (a + " " + b).Trim(); }
@@ -90,11 +95,14 @@ namespace PadDeck
             Safety();
             Flicks();
             Browser();
-            Effects();
+            Triggers();
             Reconnect();
             Matching();
             SharePulse();
             Fuzz();
+            Remapping();
+            WebUiCommands();
+            WebUiSecurity();
             Coverage();
             Console.WriteLine(passed + " passed, " + failed + " failed (" + Mappings() + " mappings)");
             return failed == 0 ? 0 : 1;
@@ -140,7 +148,7 @@ namespace PadDeck
                 Click(left, order[i]);
                 Check("one pad: buzz for " + decks[i], string.Join(",", buzzes.ToArray()), pulses[i]);
                 Check("one pad: play goes to " + decks[i], Count(Click(left, Btn.A), "+" + decks[i] + ":play"), 1);
-                Check("one pad: sync goes to " + decks[i], Count(Click(left, Btn.X), "+" + decks[i] + ":phaseSync"), 1);
+                Check("one pad: sync goes to " + decks[i], Count(Click(left, Btn.Y), "+" + decks[i] + ":phaseSync"), 1);
             }
 
             Click(left, Btn.View);
@@ -163,21 +171,43 @@ namespace PadDeck
             Check("one pad: still one pad after reconnecting", hub.TwoPads, false);
             Step(left, P());     // the first reading after a reconnect is ignored on purpose
 
-            // Once a second pad has joined, each keeps its side, even if one drops out.
-            right = hub.Connect(); Step(right, P()); now += 2000;
-            Click(right, Btn.Guide);
-            hub.Disconnect(right);
-            Click(left, Btn.Menu);
-            Check("two pads seen: Menu means bottom deck", left.Deck, 2);
+            // With a second pad each keeps its side; when either drops out, the other reaches A and B again.
+            foreach (bool leftStays in new[] { true, false })
+            {
+                Fresh();
+                left = hub.Identify(left, "aaaaaaaaaaaa");
+                right = hub.Identify(right, "bbbbbbbbbbbb");
+                Mapper stays = leftStays ? left : right, leaves = leftStays ? right : left;
+                string who = leftStays ? "left" : "right";
+                Click(stays, Btn.Menu);
+                Check(who + " of two pads: Menu means bottom deck", stays.Deck, leftStays ? 2 : 3);
+                hub.Disconnect(leaves);
+                Check(who + " pad left alone stays on its deck", stays.Deck, leftStays ? 2 : 3);
+                for (int i = 0; i < 4; i++)
+                {
+                    buzzes.Clear();
+                    Click(stays, order[i]);
+                    Check(who + " pad left alone: buzz for " + decks[i], string.Join(",", buzzes.ToArray()), (leftStays ? "L" : "R") + pulses[i]);
+                    Check(who + " pad left alone: play goes to " + decks[i], Count(Click(stays, Btn.A), "+" + decks[i] + ":play"), 1);
+                }
+
+                // The other pad comes back while this one is on its old side: it takes the free side.
+                Click(stays, leftStays ? Btn.Menu : Btn.View);
+                var t = hub.Connect(); Step(t, P());
+                hub.Identify(t, leaves.Id);
+                Check(who + " pad joined again: two sides", stays.Side != leaves.Side && leaves.Side != Side.None, true);
+                int side = stays.Deck & 1;
+                Click(stays, Btn.Menu);
+                Check(who + " pad joined again: Menu means bottom deck", stays.Deck, side + 2);
+            }
         }
 
         static void DeckButtons()
         {
             var plain = new Dictionary<int, string> {
-                { Btn.A, "play" }, { Btn.B, "cue" },
-                { Btn.Up, "loopBigger" }, { Btn.Down, "loopSmaller" }, { Btn.Left, "jumpBack4" }, { Btn.Right, "jumpFwd4" },
-                { Btn.RB, "flux" }, { Btn.L3, "keylock" }, { Btn.R3, "master" } };
-            var shifted = new Dictionary<int, string> { { Btn.Up, "loopMoveFwd" }, { Btn.Down, "loopMoveBack" } };
+                { Btn.A, "play" }, { Btn.B, "cue" }, { Btn.Left, "loopMoveBack" }, { Btn.Right, "loopMoveFwd" },
+                { Btn.Up, "loopBigger" }, { Btn.Down, "loopSmaller" },
+                { Btn.RB, "flux" }, { Btn.L3, "keylock" } };
             var hotcues = new Dictionary<int, string> { { Btn.A, "hotcue1" }, { Btn.X, "hotcue3" }, { Btn.Y, "hotcue4" } };
             foreach (bool isRight in new[] { false, true })
                 foreach (bool bottom in new[] { false, true })
@@ -190,13 +220,13 @@ namespace PadDeck
                     Click(m, Btn.L3);
                     foreach (var kv in plain)
                         Check(deck + " " + kv.Value, Click(m, kv.Key), "+" + deck + ":" + kv.Value + " -" + deck + ":" + kv.Value);
-                    Check(deck + " X turns sync on, then lines the beats up", Click(m, Btn.X),
+                    Check(deck + " Y turns sync on, then lines the beats up", Click(m, Btn.Y),
                         "+" + deck + ":syncOn -" + deck + ":syncOn +" + deck + ":phaseSync -" + deck + ":phaseSync");
-                    foreach (var k in new[] { "loopSet", "loopOff", "loopSet" })     // Y: on, off, on
-                        Check(deck + " Y sends " + k, Click(m, Btn.Y), "+" + deck + ":" + k + " -" + deck + ":" + k);
+                    Check(deck + " R3 sets the tempo master", Click(m, Btn.R3), "+" + deck + ":master -" + deck + ":master");
+                    Check(deck + " LT and RT bend the master tempo", Click(m, Btn.LT) + " " + Click(m, Btn.RT), "+autoMasterOff -autoMasterOff +clockMaster -clockMaster +masterDown -masterDown +autoMasterOff -autoMasterOff +clockMaster -clockMaster +masterUp -masterUp");
+                    foreach (var k in new[] { "loopSet", "loopOff", "loopSet" })     // X: on, off, on
+                        Check(deck + " X sends " + k, Click(m, Btn.X), "+" + deck + ":" + k + " -" + deck + ":" + k);
                     Step(m, P(Btn.LB));
-                    foreach (var kv in shifted)
-                        Check(deck + " shift " + kv.Value, Step(m, P(Btn.LB | kv.Key)) + " " + Step(m, P(Btn.LB)), "+" + deck + ":" + kv.Value + " -" + deck + ":" + kv.Value);
                     // Shift + cue: CUP pressed and released by the bridge, however long the button is held.
                     Check(deck + " shift cue presses CUP, never Cue", Step(m, P(Btn.LB | Btn.B)), "+" + deck + ":cup");
                     Check(deck + " CUP stays down a moment", Step(m, P(Btn.LB | Btn.B), 50), "");
@@ -214,31 +244,21 @@ namespace PadDeck
                         Step(m, P(Btn.LB | kv.Key));
                         Check(deck + " " + kv.Value + " quick click still finishes", Hold(m, P(), 300), "-" + hc + " +" + start + " -" + start);
                     }
+                    foreach (bool fwd in new[] { false, true })
+                    {
+                        int arrow = fwd ? Btn.Right : Btn.Left;
+                        string step = deck + (fwd ? ":shiftLoopFwd" : ":shiftLoopBack");
+                        Step(m, P(Btn.LB));
+                        Check(deck + " shift + arrow moves the loop, no beat jump", Step(m, P(Btn.LB | arrow)),
+                            "+" + deck + ":moveModeLoop -" + deck + ":moveModeLoop +" + deck + ":moveSizeLoop -" + deck + ":moveSizeLoop +" + step);
+                        Check(deck + " loop move ends when shift is let go first", Step(m, P(arrow)) + Step(m, P()), "-" + step);
+                    }
                     Step(m, P(Btn.LB));
                     Step(m, P(Btn.LB | Btn.Up));
-                    Check(deck + " release after shift let go first", Step(m, P()), "-" + deck + ":loopMoveFwd");
-                    // beat jump size: up to 32, down to 1, remembered per deck
-                    Step(m, P(Btn.LB));
-                    Step(m, P(Btn.LB | Btn.Right)); Step(m, P(Btn.LB));
-                    Step(m, P());
-                    Check(deck + " size 8", Click(m, Btn.Right), "+" + deck + ":jumpFwd8 -" + deck + ":jumpFwd8");
-                    Step(m, P(Btn.LB));
-                    for (int i = 0; i < 9; i++) { Step(m, P(Btn.LB | Btn.Right)); Step(m, P(Btn.LB)); }
-                    Step(m, P());
-                    Check(deck + " size clamps at 32", Click(m, Btn.Left), "+" + deck + ":jumpBack32 -" + deck + ":jumpBack32");
-                    Step(m, P(Btn.LB));
-                    for (int i = 0; i < 9; i++) { Step(m, P(Btn.LB | Btn.Left)); Step(m, P(Btn.LB)); }
-                    Step(m, P());
-                    Check(deck + " size clamps at 1", Click(m, Btn.Left), "+" + deck + ":jumpBack1 -" + deck + ":jumpBack1");
-                    foreach (int size in Actions.JumpSizes)      // every size, both directions
-                    {
-                        Check(deck + " back " + size, Click(m, Btn.Left), "+" + deck + ":jumpBack" + size + " -" + deck + ":jumpBack" + size);
-                        Check(deck + " forward " + size, Click(m, Btn.Right), "+" + deck + ":jumpFwd" + size + " -" + deck + ":jumpFwd" + size);
-                        Step(m, P(Btn.LB)); Step(m, P(Btn.LB | Btn.Right)); Step(m, P());
-                    }
+                    Check(deck + " release after shift let go first", Step(m, P()), "-" + deck + ":loopBigger");
                     Click(m, bottom ? Btn.View : Btn.Menu);
-                    Check(deck + " other deck keeps 4", Count(Click(m, Btn.Right), "+" + (isRight ? (bottom ? "B" : "D") : (bottom ? "A" : "C")) + ":jumpFwd4"), 1);
-                    Check(deck + " other deck has its own loop", Count(Click(m, Btn.Y), "+" + (isRight ? (bottom ? "B" : "D") : (bottom ? "A" : "C")) + ":loopSet"), 1);
+                    Check(deck + " other deck jumps too", Count(Click(m, Btn.Right), "+" + (isRight ? (bottom ? "B" : "D") : (bottom ? "A" : "C")) + ":loopMoveFwd"), 1);
+                    Check(deck + " other deck has its own loop", Count(Click(m, Btn.X), "+" + (isRight ? (bottom ? "B" : "D") : (bottom ? "A" : "C")) + ":loopSet"), 1);
                 }
             Fresh();
             Step(left, P(Btn.LB | Btn.B));
@@ -288,14 +308,14 @@ namespace PadDeck
             hub.ShareAvailable = false;
             Step(left, P(Btn.View));
             Step(left, P(Btn.View | Btn.Menu));
-            Check("View+Menu opens browser when Share is not set up", hub.BrowserOwner == left, true);
+            Check("View+Menu opens browser when Share is not set up", hub.Browsing, true);
             Check("chord keeps the deck", left.Deck, 0);
 
             Fresh();
             hub.ShareAvailable = true;
             Step(left, P(Btn.View));
             Step(left, P(Btn.View | Btn.Menu));
-            Check("no chord when Share works", hub.BrowserOwner == null, true);
+            Check("no chord when Share works", !hub.Browsing, true);
         }
 
         static void Flicks()
@@ -322,11 +342,8 @@ namespace PadDeck
             Check("nor on leaving it with the stick held", Count(Step(left, P(Btn.Share, 0, 0, 32767, 0)) + " " + Hold(left, right1, 200), "+A:jumpFwd1"), 0);
 
             Fresh();
-            Step(left, P(Btn.LB));
-            for (int i = 0; i < 2; i++) { Step(left, P(Btn.LB | Btn.Left)); Step(left, P(Btn.LB)); }   // jump size 1
-            Step(left, P());
-            Step(left, P(Btn.Right));
-            Check("no second note while the d-pad holds the same jump", Step(left, P(Btn.Right, 0, 0, 32767, 0)), "");
+            Step(left, P(Btn.B));
+            Check("a flick still works while the d-pad jumps by the loop size", Step(left, P(Btn.B, 0, 0, 32767, 0)), "+A:jumpFwd1 -A:jumpFwd1");
             Step(left, P());
             Check("nothing stuck", cap.Open.Count, 0);
         }
@@ -334,12 +351,12 @@ namespace PadDeck
         static void Browser()
         {
             Fresh();
-            Click(left, Btn.Y);
+            Click(left, Btn.X);
             Click(left, Btn.Share); Click(left, Btn.Share);
-            Check("browsing keeps the loop state", Click(left, Btn.Y), "+A:loopOff -A:loopOff");
-            Click(left, Btn.Y);
+            Check("browsing keeps the loop state", Click(left, Btn.X), "+A:loopOff -A:loopOff");
+            Click(left, Btn.X);
             Click(left, Btn.Share); Click(left, Btn.A);
-            Check("loading a track forgets its loop", Click(left, Btn.Y), "+A:syncOn -A:syncOn +A:loopSet -A:loopSet");
+            Check("loading a track forgets its loop", Click(left, Btn.X), "+A:syncOn -A:syncOn +A:loopSet -A:loopSet");
 
             Fresh();
             Click(left, Btn.Menu);      // deck C, untouched so far
@@ -352,20 +369,46 @@ namespace PadDeck
 
             Fresh();
             var s = Click(left, Btn.Share);
-            Check("share enters and maximizes", Count(s, "+maximize") + "," + (hub.BrowserOwner == left), "1,True");
+            Check("share enters and maximizes", Count(s, "+maximize") + "," + hub.Browsing, "1,True");
+            Check("the other pad browses too", Count(Click(right, Btn.Down), "+trackDown"), 1);
+            Click(right, Btn.B);
+            Check("folder focus is shared", Count(Click(left, Btn.Down), "+treeDown"), 1);
             s = Click(right, Btn.Share);
-            Check("other pad takes it, stays maximized", (hub.BrowserOwner == right) + "," + Count(s, "+maximize") + Count(s, "+restore"), "True,00");
-            Check("first pad plays again", Count(Click(left, Btn.A), "+A:play"), 1);
-            Check("owner does not play", Count(Click(right, Btn.X), "+B:phaseSync"), 0);
-            s = Click(right, Btn.Share);
-            Check("share leaves and restores", Count(s, "+restore") + "," + (hub.BrowserOwner == null), "1,True");
+            Check("share on either pad leaves and restores", Count(s, "+restore") + "," + hub.Browsing, "1,False");
+            Check("left pad plays again", Count(Click(left, Btn.A), "+A:play"), 1);
+            Check("right pad plays again", Count(Click(right, Btn.A), "+B:play"), 1);
 
             Fresh();
             Click(left, Btn.Share);
-            Check("no cue in browser", Click(left, Btn.B), "+folderUp -folderUp");
+            s = Click(right, Btn.A);
+            Check("A loads into the deck of the pad it is pressed on", Count(s, "+B:load") + "," + Count(s, "+A:load"), "1,0");
+            Check("and both pads are back on decks", Count(Click(left, Btn.A), "+A:play") + Count(Click(right, Btn.A), "+B:play"), 2);
+
+            Fresh();
+            Step(right, P(Btn.B));
+            s = Click(left, Btn.Share);
+            Check("opening the browser does not cut the other pad's cue", Count(s, "-B:cue"), 0);
+            Check("which ends when it lets go", Step(right, P()), "-B:cue");
+            Click(left, Btn.Share);
+            Hold(right, P(0, 0, 0, 0, -32768), 100);
+            Click(left, Btn.Share);
+            Check("a stick already pushed does not scroll", Hold(right, P(0, 0, 0, 0, -32768), 500), "");
+            Hold(right, P(), 50);
+            hub.Disconnect(left);
+            Check("one pad unplugging leaves the browser open", hub.Browsing, true);
+            hub.Disconnect(right);
+            Check("the last one closes it", hub.Browsing + "," + cap.Maximized, "False,False");
+
+            Fresh();
+            Click(left, Btn.Share);
+            Check("B goes to the folders, no cue", Click(left, Btn.B) + "," + hub.TreeFocus, ",True");
+            Check("up/down then moves folders", Count(Click(left, Btn.Down), "+treeDown") + Count(Click(left, Btn.Up), "+treeUp"), 2);
+            Check("B again is folder up", Click(left, Btn.B) + "," + hub.TreeFocus, "+folderUp -folderUp,True");
             Step(left, P(Btn.B));
             Check("B and D-pad left can overlap", Step(left, P(Btn.B | Btn.Left)), "+treeClose");
             Step(left, P());
+            Click(left, Btn.Y);
+            Check("Y goes back to the tracks", hub.TreeFocus, false);
             Check("down", Count(Click(left, Btn.Down), "+trackDown"), 1);
             Check("up", Count(Click(left, Btn.Up), "+trackUp"), 1);
             Check("collapse", Count(Click(left, Btn.Left), "+treeClose"), 1);
@@ -398,7 +441,7 @@ namespace PadDeck
             Click(right, Btn.Menu);
             s = Step(right, P(Btn.A));
             Check("A loads into the selected deck", Count(s, "+D:load"), 1);
-            Check("and leaves the browser", (hub.BrowserOwner == null) + "," + Count(s, "+restore"), "True,1");
+            Check("and leaves the browser", (!hub.Browsing) + "," + Count(s, "+restore"), "True,1");
             Check("still-held A does not play", Hold(right, P(Btn.A), 200) + Step(right, P()), "");
 
             foreach (bool isRight in new[] { false, true })
@@ -412,27 +455,27 @@ namespace PadDeck
                     Step(m, P(Btn.LB));
                     s = Step(m, P(Btn.LB | Btn.X));
                     Check("LB+X loads into " + other, Count(s, "+" + other + ":load") + "," + Count(s, "+previewLoad"), "1,0");
-                    Check(other + " load leaves the browser", hub.BrowserOwner == null, true);
+                    Check(other + " load leaves the browser", !hub.Browsing, true);
                     Check(other + " still-held LB+X is silent", Hold(m, P(Btn.LB | Btn.X), 200) + Step(m, P()), "");
                 }
         }
 
-        static void Effects()
+        static void Triggers()
         {
             Fresh();
-            Check("light touch ignored", Step(left, P(0, 20)), "");
-            var s = Step(left, P(0, 255));
-            Check("engage order", s, "fxMix1=127 +A:fxAssign1 +fxOn1");
-            Check("no resend without change", Step(left, P(0, 255)), "");
-            Check("pressure changes dry/wet", Step(left, P(0, 135)), "fxMix1=63");
-            Check("release order", Step(left, P()), "-fxOn1 -A:fxAssign1 fxMix1=0");
-            Check("right pad uses unit 2", Step(right, P(0, 0, 255)), "+focusB -focusB fxMix2=127 +B:fxAssign2 +fxOn2");
-            s = Step(right, P(Btn.Menu, 0, 255));
-            Check("deck change releases the old deck", Count(s, "-B:fxAssign2") + Count(s, "-fxOn2"), 2);
-            Check("trigger must be released first", Hold(right, P(0, 0, 255), 200), "");
-            Step(right, P());
-            Check("then works on the new deck", Count(Step(right, P(0, 0, 255)), "+D:fxAssign2"), 1);
-            Step(right, P());
+            Check("light touch ignored", Step(left, P(0, 20)) + Step(left, P(0, 0, 20)), "");
+            Check("LT bends the master tempo down", Step(left, P(0, 255)), "+autoMasterOff -autoMasterOff +clockMaster -clockMaster +masterDown");
+            Check("holding LT does not send it again", Step(left, P(0, 255)), "");
+            Check("letting go of LT", Step(left, P()), "-masterDown");
+            Check("RT bends it up while held", Step(left, P(0, 0, 255)), "+autoMasterOff -autoMasterOff +clockMaster -clockMaster +masterUp");
+            Check("RT let go", Step(left, P()), "-masterUp");
+            Check("half-way is not enough, then firm is", Step(left, P(0, 0, 100)) + "|" + Step(left, P(0, 0, 200)), "|+autoMasterOff -autoMasterOff +clockMaster -clockMaster +masterUp");
+            Check("a trigger stays down until nearly let go", Step(left, P(0, 0, 90)), "");
+            Check("and goes up when let go", Step(left, P(0, 0, 40)), "-masterUp");
+            Check("both pads can bend: the note goes out once", Count(Step(right, P(0, 0, 255)) + " " + Step(left, P(0, 0, 255)), "+masterUp"), 1);
+            Step(left, P()); Step(right, P());
+            Check("the bend ends when the deck changes", Count(Step(left, P(0, 0, 255)) + " " + Step(left, P(Btn.Menu, 0, 255)), "-masterUp"), 1);
+            Step(left, P());
             Check("nothing stuck", cap.Open.Count, 0);
         }
 
@@ -445,8 +488,8 @@ namespace PadDeck
             var l = left; var r = right;
             Click(left, Btn.Share);
             hub.Disconnect(left);
-            Check("owner unplugging frees the browser", (hub.BrowserOwner == null) + "," + cap.Maximized, "True,False");
             hub.Disconnect(right);
+            Check("both unplugging closes the browser", hub.Browsing + "," + cap.Maximized, "False,False");
             // come back in the other order, as fresh connections
             var t = hub.Connect(); Step(t, P(Btn.Guide));
             var back = hub.Identify(t, "bbbbbbbbbbbb");
@@ -486,11 +529,11 @@ namespace PadDeck
                 device.SetShare(false);
                 Step(left, P(device.TakeShare() ? Btn.Share : 0));
                 Step(left, P(device.TakeShare() ? Btn.Share : 0));
-                Check("short Share pulse " + (press == 0 ? "opens" : "closes") + " the browser", hub.BrowserOwner == left, press == 0);
+                Check("short Share pulse " + (press == 0 ? "opens" : "closes") + " the browser", hub.Browsing, press == 0);
             }
             device.SetShare(true);
             for (int i = 0; i < 20; i++) Step(left, P(device.TakeShare() ? Btn.Share : 0));
-            Check("a held Share counts once", hub.BrowserOwner == left, true);
+            Check("a held Share counts once", hub.Browsing, true);
         }
 
         // Random mashing of both pads, with disconnects, swaps and browser takeovers.
@@ -515,8 +558,8 @@ namespace PadDeck
                 if (random.Next(20) == 0) state[i].LY =(short)(random.Next(3) == 0 ? random.Next(-32768, 32767) : 0);
                 if (random.Next(30) == 0) state[i] = P();
                 Step(pads[i], state[i], random.Next(1, 200));
-                if (hub.BrowserOwner != null && !hub.Pads.Contains(hub.BrowserOwner)) badOwner++;
-                if (cap.Maximized != (hub.BrowserOwner != null)) badLayout++;
+                if (hub.Browsing && hub.Pads.Count == 0) badOwner++;
+                if (cap.Maximized != hub.Browsing) badLayout++;
                 if (step % 500 == 499)      // let go of everything: nothing may remain held
                 {
                     for (int k = 0; k < 2; k++) if (hub.Pads.Contains(pads[k])) { state[k] = P(); Step(pads[k], state[k], 2000); }
@@ -525,7 +568,7 @@ namespace PadDeck
             }
             Check("fuzz: no stuck notes", stuckAfterIdle, 0);
             Check("fuzz: no note sent on twice", cap.DoubleOn, 0);
-            Check("fuzz: owner always connected", badOwner, 0);
+            Check("fuzz: no browsing without a pad", badOwner, 0);
             Check("fuzz: layout matches ownership", badLayout, 0);
             foreach (var p in hub.Pads.ToArray()) hub.Disconnect(p);
             Check("fuzz: all released at the end", cap.Open.Count, 0);
@@ -536,6 +579,229 @@ namespace PadDeck
             int n = 0;
             foreach (var a in Actions.All) n += a.Global ? 1 : 4;
             return n;
+        }
+
+
+        // ---------------------------------------------------------------- web UI
+        class FakeMidi : IMidiPort
+        {
+            public bool Opened = true;
+            public bool IsOpen { get { return Opened; } }
+            public bool Open(string name) { Opened = true; return true; }
+            public void Close() { Opened = false; }
+            public string Waiting(string name) { return "waiting"; }
+            public bool Send(int status, int data1, int data2) { return cap.Send(status, data1, data2); }
+        }
+
+        static void Remapping()
+        {
+            Keymap.Reset();
+            Check("json quoting", PadJson.Quote("a\"b\\c\n\u0001"), "\"a\\\"b\\\\c\\n\\u0001\"");
+            var j = PadJson.ParseFlat("{ \"c\":\"btn\", \"p\": 12, \"d\":true, \"b\":\"\\u0041\\\"\" }");
+            Check("json flat read", j != null && j["c"] == "btn" && j["p"] == "12" && j["d"] == "true" && j["b"] == "A\"", true);
+            Check("json nested is refused", PadJson.ParseFlat("{\"a\":{\"b\":1}}"), null);
+            Check("json array is refused", PadJson.ParseFlat("[1]"), null);
+            Check("json cut short is refused", PadJson.ParseFlat("{\"a\":\"b"), null);
+
+            Check("rebind play to B", Keymap.Rebind("Deck", "play", "B"), null);
+            Check("B now plays", Keymap.Find(Ctx.Deck, Btn.B).Action, "play");
+            Check("A took the cue (swap)", Keymap.Find(Ctx.Deck, Btn.A).Action, "cue");
+            Check("still one control per button", Keymap.Consistent(), true);
+            Check("rebind into an empty button", Keymap.Rebind("Shift", "hotcue1", "RB"), null);
+            Check("empty button taken", Keymap.Find(Ctx.Shift, Btn.RB).Action, "hotcue1");
+            Check("shift context is separate", Keymap.Find(Ctx.Deck, Btn.RB).Action, "flux");
+            Check("shift cannot move", Keymap.Rebind("Deck", "@shift", "A") != null, true);
+            Check("nothing moves onto LB", Keymap.Rebind("Deck", "play", "LB") != null, true);
+            Check("global controls cannot move", Keymap.Rebind("Global", "@browser", "A") != null, true);
+            Check("triggers cannot move", Keymap.Rebind("Deck", "masterDown", "A") != null, true);
+            Check("unknown control refused", Keymap.Rebind("Deck", "nothing", "A") != null, true);
+            Check("unknown button refused", Keymap.Rebind("Deck", "play", "Z") != null, true);
+            var saved = Keymap.Overrides();
+            Keymap.Reset();
+            Check("reset", Keymap.IsDefault(), true);
+            var problems = Keymap.Apply(saved);
+            Check("saved lines apply", problems.Count == 0 && Keymap.Find(Ctx.Deck, Btn.B).Action == "play" && Keymap.Find(Ctx.Shift, Btn.RB).Action == "hotcue1", true);
+            Check("saved lines give the same overrides", string.Join(";", Keymap.Overrides().ToArray()), string.Join(";", saved.ToArray()));
+            problems = Keymap.Apply(new[] { "junk", "Deck|play=Q", "Nope|play=A", "# comment", "" });
+            Check("bad lines are reported, not fatal", problems.Count, 3);
+            Check("bad lines leave the defaults", Keymap.IsDefault(), true);
+
+            // The mapper follows the table.
+            Fresh();
+            Keymap.Rebind("Deck", "play", "B");
+            Check("moved play on the pad", Count(Click(left, Btn.B), "+A:play"), 1);
+            Check("swapped the cue on the pad", Count(Click(left, Btn.A), "+A:cue"), 1);
+            Keymap.Reset();
+            Check("every control still reachable after a reset", Keymap.IsDefault(), true);
+
+            var ring = new LogRing(3);
+            for (int i = 0; i < 5; i++) ring.Push(i, "cc", "cc x", "x = " + i, false);
+            Check("repeated lines merge", ring.Count, 1);
+            Check("merged line shows the latest value", ring.Texts()[0], "x = 4");
+            for (int i = 0; i < 5; i++) ring.Push(i, "on", null, "n" + i, false);
+            Check("log keeps only the last lines", string.Join(",", ring.Texts()), "n2,n3,n4");
+
+            var lines = new List<string>();
+            var tee = new LineTee(new StringWriter(), delegate(string l) { lines.Add(l); });
+            tee.WriteLine("one"); tee.Write("tw"); tee.Write("o\r\n"); tee.WriteLine();
+            Check("console lines are copied", string.Join("|", lines.ToArray()), "one|two|");
+        }
+
+        static string Cmd(WebUi ui, string json)
+        {
+            var a = PadJson.ParseFlat(json);
+            now += 10;
+            string r = ui.Execute(a, now);
+            return r;
+        }
+        static void Tick(WebUi ui, int times = 1) { for (int i = 0; i < times; i++) { now += 10; ui.Tick(now); } }
+
+        static WebUi NewUi(string keymapFile = null, bool dry = false)
+        {
+            cap = new Capture();
+            var ui = new WebUi(new FakeMidi(), "T", dry, keymapFile) { Echo = false, HttpPort = 1234, PollTimeout = int.MaxValue };
+            hub = new Hub(ui.Sink) { ShareAvailable = true };
+            hub.Buzz = delegate { };
+            ui.Attach(hub);
+            now = 1000;
+            return ui;
+        }
+
+        static void WebUiCommands()
+        {
+            Keymap.Reset();
+            var ui = NewUi();
+            Check("add virtual pad", Cmd(ui, "{\"c\":\"vpad.add\"}"), "{\"ok\":true}");
+            Cmd(ui, "{\"c\":\"vpad.add\"}");
+            Check("two virtual pads at most", Cmd(ui, "{\"c\":\"vpad.add\"}").Contains("\"ok\":false"), true);
+            Check("two pads connected", hub.Pads.Count, 2);
+            Tick(ui, 3);
+            Check("claim", Cmd(ui, "{\"c\":\"claim\",\"p\":1}"), "{\"ok\":true}");
+            Check("claimed side", hub.Pads[0].Side, Side.Left);
+            Check("a real pad is not a virtual pad", Cmd(ui, "{\"c\":\"btn\",\"p\":99,\"b\":\"A\",\"d\":1}").Contains("\"ok\":false"), true);
+            cap.Take();
+
+            // A press shorter than one tick still arrives, and is always let go.
+            Cmd(ui, "{\"c\":\"btn\",\"p\":1,\"b\":\"A\",\"d\":1}");
+            Cmd(ui, "{\"c\":\"btn\",\"p\":1,\"b\":\"A\",\"d\":0}");
+            Tick(ui, 2);
+            string sent = cap.Take();
+            Check("virtual tap plays", Count(sent, "+A:play"), 1);
+            Check("virtual tap lets go", Count(sent, "-A:play"), 1);
+            Check("no note left on", cap.Open.Count, 0);
+            Check("no double on", cap.DoubleOn, 0);
+
+            // A page that goes away mid-press lets go.
+            Cmd(ui, "{\"c\":\"btn\",\"p\":1,\"b\":\"B\",\"d\":1}");
+            Tick(ui, 2);
+            Check("cue held", cap.Open.Contains("A:cue"), true);
+            ui.PollTimeout = -1;
+            Tick(ui, 2);
+            Check("cue let go when the page stops asking", cap.Open.Contains("A:cue"), false);
+            ui.PollTimeout = int.MaxValue;
+            cap.Take();
+
+            // Dry run: everything held is let go on the real port first, and nothing more is sent.
+            Cmd(ui, "{\"c\":\"btn\",\"p\":1,\"b\":\"B\",\"d\":1}");
+            Tick(ui, 2);
+            Check("cue held again", cap.Open.Contains("A:cue"), true);
+            Check("dry on", Cmd(ui, "{\"c\":\"dry\",\"on\":1}"), "{\"ok\":true}");
+            Check("dry run lets go first", cap.Open.Count, 0);
+            cap.Take();
+            Cmd(ui, "{\"c\":\"btn\",\"p\":1,\"b\":\"B\",\"d\":0}");
+            Cmd(ui, "{\"c\":\"btn\",\"p\":1,\"b\":\"A\",\"d\":1}");
+            Tick(ui, 2);
+            Cmd(ui, "{\"c\":\"btn\",\"p\":1,\"b\":\"A\",\"d\":0}");
+            Tick(ui, 2);
+            Check("dry run sends nothing", cap.Take(), "");
+            Check("dry run still logs", ui.Sink.Log.Count > 0, true);
+            Cmd(ui, "{\"c\":\"dry\",\"on\":0}");
+            Check("live again, resync clears holds", cap.Open.Count, 0);
+
+            // Learn mode: pads do nothing, the first button is remembered.
+            cap.Take();
+            Cmd(ui, "{\"c\":\"learn\",\"on\":1}");
+            Cmd(ui, "{\"c\":\"btn\",\"p\":1,\"b\":\"Y\",\"d\":1}");
+            Cmd(ui, "{\"c\":\"btn\",\"p\":1,\"b\":\"Y\",\"d\":0}");
+            Tick(ui, 3);
+            Check("learned the button", hub.Learned, Btn.Y);
+            Check("learning sends nothing", cap.Take(), "");
+            Check("state names the button", ui.StateJson().Contains("\"learned\":\"Y\""), true);
+            Cmd(ui, "{\"c\":\"learn\",\"on\":0}");
+            Check("learn off", hub.Learning, false);
+            Cmd(ui, "{\"c\":\"btn\",\"p\":1,\"b\":\"A\",\"d\":1}");
+            Cmd(ui, "{\"c\":\"btn\",\"p\":1,\"b\":\"A\",\"d\":0}");
+            Tick(ui, 2);
+            Check("pads work again after learning", Count(cap.Take(), "+A:play"), 1);
+
+            // Remapping through the UI, kept on disk.
+            string file = Path.Combine(Path.GetTempPath(), "paddeck-keymap-" + Guid.NewGuid().ToString("N") + ".txt");
+            try
+            {
+                ui = NewUi(file);
+                Cmd(ui, "{\"c\":\"vpad.add\"}"); Tick(ui, 2); Cmd(ui, "{\"c\":\"claim\",\"p\":1}");
+                Check("rebind", Cmd(ui, "{\"c\":\"rebind\",\"ctx\":\"Deck\",\"action\":\"play\",\"to\":\"B\"}"), "{\"ok\":true}");
+                Check("rebind refused", Cmd(ui, "{\"c\":\"rebind\",\"ctx\":\"Deck\",\"action\":\"play\",\"to\":\"LB\"}").Contains("\"ok\":false"), true);
+                Check("keymap saved", File.Exists(file) && File.ReadAllText(file).Contains("Deck|play=B"), true);
+                Check("keymap published", ui.KeymapJson().Contains("\"custom\":1"), true);
+                Keymap.Reset();
+                ui = NewUi(file);
+                Check("keymap loaded at start", Keymap.Find(Ctx.Deck, Btn.B).Action, "play");
+                Cmd(ui, "{\"c\":\"keymap.reset\"}");
+                Check("reset removes the file", File.Exists(file), false);
+                Check("reset restores play", Keymap.Find(Ctx.Deck, Btn.A).Action, "play");
+            }
+            finally { Keymap.Reset(); if (File.Exists(file)) File.Delete(file); }
+
+            // Port change closes the old port after letting go.
+            ui = NewUi();
+            Cmd(ui, "{\"c\":\"vpad.add\"}"); Tick(ui, 2); Cmd(ui, "{\"c\":\"claim\",\"p\":1}");
+            Cmd(ui, "{\"c\":\"btn\",\"p\":1,\"b\":\"B\",\"d\":1}"); Tick(ui, 2);
+            Check("port change", Cmd(ui, "{\"c\":\"port\",\"name\":\"Other\"}"), "{\"ok\":true}");
+            Check("port name used", ui.Port, "Other");
+            Check("note let go before the port closed", cap.Open.Count, 0);
+            Check("empty port name refused", Cmd(ui, "{\"c\":\"port\",\"name\":\"  \"}").Contains("\"ok\":false"), true);
+            Cmd(ui, "{\"c\":\"panic\"}");
+            Check("panic leaves nothing held", cap.Open.Count, 0);
+        }
+
+        // Answers a web request the way the server would: on another thread, with the host loop ticking.
+        static HttpReply Ask(WebUi ui, string method, string path, string host, string origin, string body, bool header)
+        {
+            var req = new HttpRequest { Method = method, Path = path, Body = body };
+            if (host != null) req.Headers["host"] = host;
+            if (origin != null) req.Headers["origin"] = origin;
+            if (header) req.Headers["x-paddeck"] = "1";
+            HttpReply reply = null;
+            var t = new Thread(delegate() { reply = ui.Handle(req); });
+            t.Start();
+            for (int i = 0; i < 300 && t.IsAlive; i++) { Tick(ui); Thread.Sleep(2); }
+            t.Join();
+            return reply;
+        }
+
+        static void WebUiSecurity()
+        {
+            Keymap.Reset();
+            var ui = NewUi();
+            Tick(ui);
+            Check("state served to localhost", Ask(ui, "GET", "/state", "localhost:1234", null, "", false).Status, 200);
+            Check("state served to 127.0.0.1", Ask(ui, "GET", "/state", "127.0.0.1:1234", null, "", false).Status, 200);
+            Check("other host name refused (DNS rebinding)", Ask(ui, "GET", "/state", "evil.example:1234", null, "", false).Status, 403);
+            Check("other port refused", Ask(ui, "GET", "/state", "localhost:80", null, "", false).Status, 403);
+            Check("missing host refused", Ask(ui, "GET", "/state", null, null, "", false).Status, 403);
+            Check("foreign origin refused", Ask(ui, "GET", "/state", "localhost:1234", "http://evil.example", "", false).Status, 403);
+            Check("own origin accepted", Ask(ui, "GET", "/state", "localhost:1234", "http://localhost:1234", "", false).Status, 200);
+            Check("post without the header refused", Ask(ui, "POST", "/cmd", "localhost:1234", null, "{\"c\":\"panic\"}", false).Status, 403);
+            Check("post from another site refused", Ask(ui, "POST", "/cmd", "localhost:1234", "http://evil.example", "{\"c\":\"panic\"}", true).Status, 403);
+            Check("bad json refused", Ask(ui, "POST", "/cmd", "localhost:1234", null, "nope", true).Status, 400);
+            var ok = Ask(ui, "POST", "/cmd", "localhost:1234", "http://localhost:1234", "{\"c\":\"vpad.add\"}", true);
+            Check("post accepted", System.Text.Encoding.UTF8.GetString(ok.Body), "{\"ok\":true}");
+            Check("it ran on the host thread", hub.Pads.Count, 1);
+            Check("unknown path", Ask(ui, "GET", "/etc/passwd", "localhost:1234", null, "", false).Status, 404);
+            Check("keymap served", System.Text.Encoding.UTF8.GetString(Ask(ui, "GET", "/keymap", "localhost:1234", null, "", false).Body).Contains("\"binds\""), true);
+            Check("log served", System.Text.Encoding.UTF8.GetString(Ask(ui, "GET", "/log", "localhost:1234", null, "", false).Body).Contains("\"events\""), true);
+            Keymap.Reset();
         }
 
         static void Coverage()
@@ -556,6 +822,8 @@ namespace PadDeck
             foreach (var a in Actions.All)
             {
                 if (a.Key == "hotcue2") continue;     // its button is now "play from cue"; still mapped in Traktor
+                // fixed jumps of 2 beats and up are kept only so the other notes keep their numbers
+                if ((a.Key.StartsWith("jumpBack") || a.Key.StartsWith("jumpFwd")) && !a.Key.EndsWith("1")) continue;
                 // a pad only ever uses its own side's FX unit
                 for (int d = 0; d < (a.Global ? 1 : 4); d++)
                 {

@@ -29,7 +29,7 @@ namespace PadDeck
         public static readonly int[] JumpSizes = { 1, 2, 4, 8, 16, 32 };
         public static readonly List<Act> All = new List<Act>();
         static readonly Dictionary<string, Act> byKey = new Dictionary<string, Act>();
-        static int deckNote, globalNote, ccNumber = 1;
+        static int deckNote, globalNote;
 
         static Act Add(bool global, string key, string label, int cmd, int mode, Kind kind, int value, int min, int max)
         {
@@ -44,14 +44,6 @@ namespace PadDeck
         { Add(false, key, label, cmd, mode, kind, value, min, max); }
         static Act G(string key, string label, int cmd, int mode, Kind kind, int value, int min, int max)
         { return Add(true, key, label, cmd, mode, kind, value, min, max); }
-        static void Fader(string key, string label, int cmd, int target)
-        {
-            var a = new Act { Key = key, Label = label, Cmd = cmd, Interaction = Mode.Direct, Kind = Kind.Float,
-                              Min = 0, Max = 1, Global = true, Cc = true, Target = target, Note = ccNumber++ };
-            All.Add(a);
-            byKey.Add(key, a);
-        }
-
         static Actions()
         {
             // Command IDs and value encodings: cmdr's KnownCommands / enum files.
@@ -64,24 +56,32 @@ namespace PadDeck
             D("keylock",     "Keylock",             400, Mode.Toggle, Kind.Bool, 0, 0, 1);
             D("master",      "Set tempo master",   2293, Mode.Trigger, Kind.Bool, 0, 0, 1);
             D("flux",        "Flux (hold)",        2350, Mode.Hold,   Kind.Bool, 0, 0, 1);
-            D("fxAssign1",   "FX unit 1 to this deck", 321, Mode.Hold, Kind.Bool, 0, 0, 1);
-            D("fxAssign2",   "FX unit 2 to this deck", 322, Mode.Hold, Kind.Bool, 0, 0, 1);
             for (int i = 0; i < 4; i++)
                 D("hotcue" + (i + 1), "Hotcue " + (i + 1), 2328, Mode.Hold, Kind.Int, i, 0, 7);
             D("load",        "Load to this deck",  3076, Mode.Trigger, Kind.Bool, 0, 0, 1);
-            for (int i = 0; i < JumpSizes.Length; i++)      // MoveSize: 1 beat = 7 ... 32 beats = 12
+            // Fixed jumps. Only the one-beat jump is on a pad now (the stick flick); the D-pad jumps by the loop size
+            // (MoveSize 13). The rest stay so that every later note keeps its number and the .tsi needs no re-import.
+            // MoveSize: 1 beat = 7 ... 32 beats = 12. Hold, not Direct: a repeated Direct value is no change,
+            // so Traktor ignored every click after the first.
+            for (int i = 0; i < JumpSizes.Length; i++)
             {
-                D("jumpBack" + JumpSizes[i], "Beatjump -" + JumpSizes[i], 2380, Mode.Direct, Kind.Int, -(7 + i), -13, 13);
-                D("jumpFwd" + JumpSizes[i],  "Beatjump +" + JumpSizes[i], 2380, Mode.Direct, Kind.Int, 7 + i, -13, 13);
+                D("jumpBack" + JumpSizes[i], "Beatjump -" + JumpSizes[i], 2380, Mode.Hold, Kind.Int, -(7 + i), -13, 13);
+                D("jumpFwd" + JumpSizes[i],  "Beatjump +" + JumpSizes[i], 2380, Mode.Hold, Kind.Int, 7 + i, -13, 13);
             }
-            D("loopMoveBack", "Move loop back by its length",    2380, Mode.Direct, Kind.Int, -13, -13, 13);
-            D("loopMoveFwd",  "Move loop forward by its length", 2380, Mode.Direct, Kind.Int, 13, -13, 13);
+            D("loopMoveBack", "Move loop back by its length",    2380, Mode.Hold, Kind.Int, -13, -13, 13);
+            D("loopMoveFwd",  "Move loop forward by its length", 2380, Mode.Hold, Kind.Int, 13, -13, 13);
             // New deck actions go at the end, so the notes above keep their numbers.
             D("start",        "Play (never pauses)",  100, Mode.Direct, Kind.Bool, 1, 0, 1);
             D("cup",          "CUP: jump to cue and play, leaves the cue where it is", 204, Mode.Hold, Kind.Bool, 0, 0, 1);
             // Loop Set makes a loop of the deck's current size; "Loop Active On" (202) alone only arms one.
             D("loopSet",      "Loop on, at the deck's loop size", 2192, Mode.Hold, Kind.Bool, 0, 0, 1);
             D("phaseSync",    "Line the beats up with the tempo master", 124, Mode.Trigger, Kind.Bool, 0, 0, 1);
+            // Moving the loop itself (Beatjump 2380 moves the playhead): set Traktor's Move panel to "Loop" and "Loop size",
+            // then step it. Same commands and modes as Traktor's own DDJ-FLX4 mapping.
+            D("moveModeLoop", "Move mode: loop",             2391, Mode.Direct, Kind.Int, 1, 0, 3);
+            D("moveSizeLoop", "Move size: the loop's length", 2372, Mode.Direct, Kind.Int, 12, 0, 12);
+            D("shiftLoopBack", "Move the loop back",         2351, Mode.Dec, Kind.Int, 0, -1, 1);
+            D("shiftLoopFwd",  "Move the loop forward",      2351, Mode.Inc, Kind.Int, 0, -1, 1);
 
             G("trackUp",     "Browser: previous track", 3200, Mode.Dec, Kind.Int, 0, -128, 128);
             G("trackDown",   "Browser: next track",     3200, Mode.Inc, Kind.Int, 0, -128, 128);
@@ -99,11 +99,13 @@ namespace PadDeck
             G("restore",     "Browser: restore layout", 4209, Mode.Direct, Kind.Bool, 0, 0, 1);
             for (int d = 0; d < 4; d++)
                 G("focus" + "ABCD"[d], "Deck focus " + "ABCD"[d], 9, Mode.Direct, Kind.Int, d, 0, 3);
-            for (int u = 0; u < 2; u++)
-            {
-                G("fxOn" + (u + 1), "FX unit " + (u + 1) + " on (hold)", 369, Mode.Hold, Kind.Bool, 0, 0, 1).Target = u;
-                Fader("fxMix" + (u + 1), "FX unit " + (u + 1) + " dry/wet", 365, u);
-            }
+            // Master clock tempo bend, for as long as the button is held. IDs from cmdr's KnownCommands
+            // (2476 = Tempo Bend Up, 2477 = Tempo Bend Down). They do nothing audible while a deck is tempo master.
+            G("masterDown",  "Master tempo bend down (hold)", 2477, Mode.Hold, Kind.Bool, 0, 0, 1);
+            G("masterUp",    "Master tempo bend up (hold)",   2476, Mode.Hold, Kind.Bool, 0, 0, 1);
+            // New global actions go at the end, so the notes above keep their numbers.
+            G("autoMasterOff", "Master clock: AUTO master off", 60, Mode.Direct, Kind.Bool, 0, 0, 1);
+            G("clockMaster",   "Master clock is tempo master",  69, Mode.Direct, Kind.Int, -1, -1, 3);   // -1 = clock, 0-3 = decks
         }
 
         public static Act Get(string key) { return byKey[key]; }
