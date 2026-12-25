@@ -6,7 +6,7 @@ Help is welcome, especially from people with hardware or software the authors do
 
 - Run through `TEST-CHECKLIST.md` with your pads and Traktor, and report what works and what doesn't.
 - Try two pads at once (sides, swapping, sleep and wake).
-- Check master tempo bend, Flux, tempo master, keylock, loop size, and beat jump (it follows the loop size) in Traktor.
+- Check master tempo (how many BPM one tap of LT / RT is), Flux, tempo master, keylock, loop size, and beat jump (it follows the loop size) in Traktor.
 - Write a [Mixxx](https://mixxx.org) mapping. Mixxx runs on Linux, where Traktor does not.
 - Try the macOS or Linux build with your pad and report what `--list-pads` and `--dry-run` show.
 

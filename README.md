@@ -9,7 +9,7 @@ Traktor cannot read gamepads itself. PadDeck reads them and sends MIDI, and ship
 
 - **One pad:** View = deck A, Menu = deck B (LB + View / Menu = C / D).
 - **Two pads:** left pad = decks A / C, right pad = decks B / D.
-- Play, cue, sync, loops, beat jumps, master tempo bend, hot cues and a browser mode. All controls:
+- Play, cue, sync, loops, beat jumps, master tempo, hot cues and a browser mode. All controls:
   **[CHEATSHEET.md](CHEATSHEET.md)**.
 
 ## Status
@@ -26,7 +26,7 @@ What has been tried, on Windows:
 |---|---|
 | One Xbox Series pad over Bluetooth | A second pad, side swapping, sleep and wake, USB |
 | Browser mode, scrolling, load | Folder tree, preview |
-| Play, cue, CUP, hot cues, looping on X, sync on by default and Y to snap | Master tempo bend, Flux, tempo master, keylock, loop size, beat jump by the loop size, the one-beat stick flick |
+| Play, cue, CUP, hot cues, looping on X, sync on by default and Y to snap | Master tempo, Flux, tempo master, keylock, loop size, beat jump by the loop size, the one-beat stick flick |
 
 The right-hand column passes the self-test, which proves what is sent, not what Traktor does with it.
 Reports either way are very welcome.

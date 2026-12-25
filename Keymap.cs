@@ -55,8 +55,8 @@ namespace PadDeck
             K(Ctx.Deck, Btn.Right, "loopMoveFwd",  "Beat jump forward, as far as the loop size");
             K(Ctx.Deck, Btn.LB,    "@shift",      "SHIFT (held)");
             K(Ctx.Deck, Btn.RB,    "flux",        "Flux (held)");
-            K(Ctx.Deck, Btn.LT,    "masterDown",  "Slow all synced decks down while held (makes the master clock tempo master)");
-            K(Ctx.Deck, Btn.RT,    "masterUp",    "Speed all synced decks up while held (makes the master clock tempo master)");
+            K(Ctx.Deck, Btn.LT,    "@tempoDown",  "Master tempo down: tap for one step, hold to keep going. It stays where you let go (makes the master clock tempo master)");
+            K(Ctx.Deck, Btn.RT,    "@tempoUp",    "Master tempo up: tap for one step, hold to keep going. It stays where you let go (makes the master clock tempo master)");
             K(Ctx.Deck, Btn.L3,    "keylock",     "Keylock on / off");
             K(Ctx.Deck, Btn.R3,    "master",      "Set tempo master");
             K(Ctx.Deck, Btn.StickX, "@nudge",     "Flick: one beat back / forward (for when Sync lands on the wrong beat of the bar)");
@@ -278,7 +278,7 @@ namespace PadDeck
                 + "- [ ] Hold B (cue) on A, press Menu while holding: A stops cueing, C does not start\n"
                 + "- [ ] Same on the right pad from B to D\n"
                 + "- [ ] Hold RB (flux) and press Menu: flux ends on the first deck\n"
-                + "- [ ] Hold LT (master tempo bend) and press Menu: the bend ends on the first deck and does not start on the new one\n"
+                + "- [ ] Hold LT (master tempo down) and press Menu: the tempo stops changing and stays there\n"
                 + "- [ ] Hold B and press Share: cue stops\n"
                 + "- [ ] Hold B and switch the pad off (hold Xbox 6 s): cue stops\n"
                 + "- [ ] Hold B and close the PadDeck window: cue stops\n"

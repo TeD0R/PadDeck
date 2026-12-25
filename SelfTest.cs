@@ -223,7 +223,7 @@ namespace PadDeck
                     Check(deck + " Y turns sync on, then lines the beats up", Click(m, Btn.Y),
                         "+" + deck + ":syncOn -" + deck + ":syncOn +" + deck + ":phaseSync -" + deck + ":phaseSync");
                     Check(deck + " R3 sets the tempo master", Click(m, Btn.R3), "+" + deck + ":master -" + deck + ":master");
-                    Check(deck + " LT and RT bend the master tempo", Click(m, Btn.LT) + " " + Click(m, Btn.RT), "+autoMasterOff -autoMasterOff +clockMaster -clockMaster +masterDown -masterDown +autoMasterOff -autoMasterOff +clockMaster -clockMaster +masterUp -masterUp");
+                    Check(deck + " LT and RT step the master tempo", Click(m, Btn.LT) + " " + Click(m, Btn.RT), "+autoMasterOff -autoMasterOff +clockMaster -clockMaster +tempoDown -tempoDown +autoMasterOff -autoMasterOff +clockMaster -clockMaster +tempoUp -tempoUp");
                     foreach (var k in new[] { "loopSet", "loopOff", "loopSet" })     // X: on, off, on
                         Check(deck + " X sends " + k, Click(m, Btn.X), "+" + deck + ":" + k + " -" + deck + ":" + k);
                     Step(m, P(Btn.LB));
@@ -464,17 +464,27 @@ namespace PadDeck
         {
             Fresh();
             Check("light touch ignored", Step(left, P(0, 20)) + Step(left, P(0, 0, 20)), "");
-            Check("LT bends the master tempo down", Step(left, P(0, 255)), "+autoMasterOff -autoMasterOff +clockMaster -clockMaster +masterDown");
-            Check("holding LT does not send it again", Step(left, P(0, 255)), "");
-            Check("letting go of LT", Step(left, P()), "-masterDown");
-            Check("RT bends it up while held", Step(left, P(0, 0, 255)), "+autoMasterOff -autoMasterOff +clockMaster -clockMaster +masterUp");
-            Check("RT let go", Step(left, P()), "-masterUp");
-            Check("half-way is not enough, then firm is", Step(left, P(0, 0, 100)) + "|" + Step(left, P(0, 0, 200)), "|+autoMasterOff -autoMasterOff +clockMaster -clockMaster +masterUp");
-            Check("a trigger stays down until nearly let go", Step(left, P(0, 0, 90)), "");
-            Check("and goes up when let go", Step(left, P(0, 0, 40)), "-masterUp");
-            Check("both pads can bend: the note goes out once", Count(Step(right, P(0, 0, 255)) + " " + Step(left, P(0, 0, 255)), "+masterUp"), 1);
+            const string take = "+autoMasterOff -autoMasterOff +clockMaster -clockMaster ";
+            Check("LT takes the clock and steps down", Step(left, P(0, 255)), take + "+tempoDown -tempoDown");
+            Check("a tap is one step", Step(left, P(0, 255), 100) + Step(left, P()) + Hold(left, P(), 1000), "");
+            Check("RT steps up", Step(left, P(0, 0, 255)), take + "+tempoUp -tempoUp");
+            string first = Hold(left, P(0, 0, 255), 1000), later = Hold(left, P(0, 0, 255), 3000);
+            later = Hold(left, P(0, 0, 255), 1000);
+            Check("holding keeps going", Count(first, "+tempoUp") >= 5 * 16 && Count(first, "+tempoUp") <= 10 * 16, true);
+            Check("and speeds up, within limits", Count(later, "+tempoUp") >= 20 * 16 && Count(later, "+tempoUp") <= 31 * 16, true);
+            Check("the clock is taken once per press", Count(first + " " + later, "+clockMaster"), 0);
+            Check("letting go sends nothing back", Step(left, P()) + Hold(left, P(), 1000), "");
+            Check("half-way is not enough, then firm is", Step(left, P(0, 0, 100)) + "|" + Step(left, P(0, 0, 200)), "|" + take + "+tempoUp -tempoUp");
+            Check("a trigger stays down until nearly let go", Count(Hold(left, P(0, 0, 90), 600), "+tempoUp") > 0, true);
+            Check("and stops when let go", Hold(left, P(0, 0, 40), 600), "");
+            Step(left, P()); Step(left, P(0, 255)); Step(right, P(0, 0, 255));
+            Check("two pads: the last to press has it", Hold(left, P(0, 255), 1000) + "," + (Count(Hold(right, P(0, 0, 255), 1000), "+tempoUp") > 0), ",True");
             Step(left, P()); Step(right, P());
-            Check("the bend ends when the deck changes", Count(Step(left, P(0, 0, 255)) + " " + Step(left, P(Btn.Menu, 0, 255)), "-masterUp"), 1);
+            Step(left, P(0, 255));
+            Step(left, P(Btn.Menu, 255));
+            Check("changing deck stops it", Hold(left, P(0, 255), 1000), "");
+            Step(left, P()); Step(left, P(0, 255)); Click(right, Btn.Share);
+            Check("opening the browser on the other pad stops it", Hold(left, P(0, 255), 1000), "");
             Step(left, P());
             Check("nothing stuck", cap.Open.Count, 0);
         }
@@ -613,7 +623,7 @@ namespace PadDeck
             Check("shift cannot move", Keymap.Rebind("Deck", "@shift", "A") != null, true);
             Check("nothing moves onto LB", Keymap.Rebind("Deck", "play", "LB") != null, true);
             Check("global controls cannot move", Keymap.Rebind("Global", "@browser", "A") != null, true);
-            Check("triggers cannot move", Keymap.Rebind("Deck", "masterDown", "A") != null, true);
+            Check("triggers cannot move", Keymap.Rebind("Deck", "@tempoDown", "A") != null, true);
             Check("unknown control refused", Keymap.Rebind("Deck", "nothing", "A") != null, true);
             Check("unknown button refused", Keymap.Rebind("Deck", "play", "Z") != null, true);
             var saved = Keymap.Overrides();
@@ -821,6 +831,7 @@ namespace PadDeck
             var missing = new List<string>();
             foreach (var a in Actions.All)
             {
+                if (a.Key == "masterDown" || a.Key == "masterUp") continue;     // the bend, replaced by tempoDown / tempoUp
                 if (a.Key == "hotcue2") continue;     // its button is now "play from cue"; still mapped in Traktor
                 // fixed jumps of 2 beats and up are kept only so the other notes keep their numbers
                 if ((a.Key.StartsWith("jumpBack") || a.Key.StartsWith("jumpFwd")) && !a.Key.EndsWith("1")) continue;

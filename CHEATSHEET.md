@@ -32,8 +32,8 @@ Without a Share button set up, press View + Menu together for browser mode.
 | D-pad right | Beat jump forward, as far as the loop size |
 | LB | SHIFT (held) |
 | RB | Flux (held) |
-| LT | Slow all synced decks down while held (makes the master clock tempo master) |
-| RT | Speed all synced decks up while held (makes the master clock tempo master) |
+| LT | Master tempo down: tap for one step, hold to keep going. It stays where you let go (makes the master clock tempo master) |
+| RT | Master tempo up: tap for one step, hold to keep going. It stays where you let go (makes the master clock tempo master) |
 | Left stick click | Keylock on / off |
 | Right stick click | Set tempo master |
 | Left stick left/right | Flick: one beat back / forward (for when Sync lands on the wrong beat of the bar) |

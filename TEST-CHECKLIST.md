@@ -27,8 +27,8 @@
 - [ ] D-pad left: Beat jump back, as far as the loop size
 - [ ] D-pad right: Beat jump forward, as far as the loop size
 - [ ] RB: Flux (held)
-- [ ] LT: Slow all synced decks down while held (makes the master clock tempo master)
-- [ ] RT: Speed all synced decks up while held (makes the master clock tempo master)
+- [ ] LT: Master tempo down: tap for one step, hold to keep going. It stays where you let go (makes the master clock tempo master)
+- [ ] RT: Master tempo up: tap for one step, hold to keep going. It stays where you let go (makes the master clock tempo master)
 - [ ] Left stick click: Keylock on / off
 - [ ] Right stick click: Set tempo master
 - [ ] Left stick left/right: Flick: one beat back / forward (for when Sync lands on the wrong beat of the bar)
@@ -50,8 +50,8 @@
 - [ ] D-pad left: Beat jump back, as far as the loop size
 - [ ] D-pad right: Beat jump forward, as far as the loop size
 - [ ] RB: Flux (held)
-- [ ] LT: Slow all synced decks down while held (makes the master clock tempo master)
-- [ ] RT: Speed all synced decks up while held (makes the master clock tempo master)
+- [ ] LT: Master tempo down: tap for one step, hold to keep going. It stays where you let go (makes the master clock tempo master)
+- [ ] RT: Master tempo up: tap for one step, hold to keep going. It stays where you let go (makes the master clock tempo master)
 - [ ] Left stick click: Keylock on / off
 - [ ] Right stick click: Set tempo master
 - [ ] Left stick left/right: Flick: one beat back / forward (for when Sync lands on the wrong beat of the bar)
@@ -73,8 +73,8 @@
 - [ ] D-pad left: Beat jump back, as far as the loop size
 - [ ] D-pad right: Beat jump forward, as far as the loop size
 - [ ] RB: Flux (held)
-- [ ] LT: Slow all synced decks down while held (makes the master clock tempo master)
-- [ ] RT: Speed all synced decks up while held (makes the master clock tempo master)
+- [ ] LT: Master tempo down: tap for one step, hold to keep going. It stays where you let go (makes the master clock tempo master)
+- [ ] RT: Master tempo up: tap for one step, hold to keep going. It stays where you let go (makes the master clock tempo master)
 - [ ] Left stick click: Keylock on / off
 - [ ] Right stick click: Set tempo master
 - [ ] Left stick left/right: Flick: one beat back / forward (for when Sync lands on the wrong beat of the bar)
@@ -96,8 +96,8 @@
 - [ ] D-pad left: Beat jump back, as far as the loop size
 - [ ] D-pad right: Beat jump forward, as far as the loop size
 - [ ] RB: Flux (held)
-- [ ] LT: Slow all synced decks down while held (makes the master clock tempo master)
-- [ ] RT: Speed all synced decks up while held (makes the master clock tempo master)
+- [ ] LT: Master tempo down: tap for one step, hold to keep going. It stays where you let go (makes the master clock tempo master)
+- [ ] RT: Master tempo up: tap for one step, hold to keep going. It stays where you let go (makes the master clock tempo master)
 - [ ] Left stick click: Keylock on / off
 - [ ] Right stick click: Set tempo master
 - [ ] Left stick left/right: Flick: one beat back / forward (for when Sync lands on the wrong beat of the bar)
@@ -148,7 +148,7 @@
 - [ ] Hold B (cue) on A, press Menu while holding: A stops cueing, C does not start
 - [ ] Same on the right pad from B to D
 - [ ] Hold RB (flux) and press Menu: flux ends on the first deck
-- [ ] Hold LT (master tempo bend) and press Menu: the bend ends on the first deck and does not start on the new one
+- [ ] Hold LT (master tempo down) and press Menu: the tempo stops changing and stays there
 - [ ] Hold B and press Share: cue stops
 - [ ] Hold B and switch the pad off (hold Xbox 6 s): cue stops
 - [ ] Hold B and close the PadDeck window: cue stops

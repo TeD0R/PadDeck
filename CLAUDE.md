@@ -36,7 +36,7 @@ pad -> Host loop (Windows.cs: XInput + Devices.cs Raw Input  |  portable/Host.cs
 - Nothing comes back from Traktor, so PadDeck never knows if a deck is playing. Where the result must be certain,
   use a Direct command, not a toggle.
 - "Loop Active On" (202) only lights the loop button and makes no loop. "Loop Set" (2192) makes one at the deck's size.
-- The master clock's tempo bend (2476/2477) works only while the clock is tempo master. AUTO (60) hands that to a deck,
+- The master clock's tempo (64) and bend (2476/2477) move the decks only while the clock is tempo master. AUTO (60) hands that to a deck,
   so LT/RT first send AUTO off and Master Tempo Selector (69) = -1, the clock.
 - Sync and Phase Sync (124) line up beats, not bars, so a deck can land a whole beat out.
 

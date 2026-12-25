@@ -54,6 +54,7 @@ namespace PadDeck
         public Action Save = delegate { };
         // One mode for both pads: either both browse or both play decks.
         public bool Browsing { get; private set; }
+        public Mapper TempoBy;               // the pad whose trigger is moving the master tempo
         public bool TreeFocus;               // browser mode: up/down moves the folder tree, not the track list
         public bool ShareAvailable;          // false: View+Menu together stands in for Share
         public bool Previewing { get; private set; }
@@ -169,7 +170,7 @@ namespace PadDeck
         // ---- browser
         public void ToggleBrowser(Mapper m) { SetBrowsing(!Browsing, m); }
 
-        // `by` is the pad that asked and lets go of everything. The other pad keeps what it holds (a cue, a bend)
+        // `by` is the pad that asked and lets go of everything. The other pad keeps what it holds (a cue, flux)
         // until its button comes up, so opening the browser does not cut it off. Null: every pad lets go.
         public void SetBrowsing(bool on, Mapper by)
         {
@@ -302,7 +303,7 @@ namespace PadDeck
             var a = Actions.Get(key);
             int ch = Channel(a);
             foreach (var pad in hub.Pads)                    // another button holds it (two controls can share one action),
-                if (pad.Holds(ch, a.Note)) return;           // or the other pad does (the master tempo bend is one note for both pads)
+                if (pad.Holds(ch, a.Note)) return;           // or the other pad does (global actions are one note for both pads)
             hub.On(ch, a.Note);
             held[input] = new[] { ch, a.Note };
         }
@@ -375,7 +376,7 @@ namespace PadDeck
             ModeChanged();
         }
 
-        // Scrolling stops, and the stick must pass through the middle before it counts again.
+        // Scrolling and tempo changes stop, and the stick must pass through the middle before it counts again.
         public void ModeChanged()
         {
             repeatInput = 0;
@@ -479,6 +480,7 @@ namespace PadDeck
                 hub.SyncByDefault(Deck);
                 Run(b, input, now);
             }
+            HoldTempo(now);
             Flick(p);
         }
 
@@ -533,7 +535,7 @@ namespace PadDeck
                 case "@load": Load(Deck); break;
                 case "@loadOther": Load(Deck ^ 1); break;       // same row, other side
                 case "@preview": hub.TogglePreview(); break;
-                case "masterDown": case "masterUp": BendMaster(input, b.Action); break;
+                case "@tempoDown": case "@tempoUp": StartTempo(input, now); break;
                 case "@pane": SetTreeFocus(!hub.TreeFocus); break;
                 case "@folders": if (hub.TreeFocus) Press(input, "folderUp"); else SetTreeFocus(true); break;
                 case "@scrollUp": case "@scrollDown": StartRepeat(input, now); break;
@@ -549,13 +551,31 @@ namespace PadDeck
             Press(input, step);
         }
 
-        // The clock's bend only moves the decks while the clock is tempo master, and with AUTO on Traktor gives that
+        // The clock's tempo only moves the decks while the clock is tempo master, and with AUTO on Traktor gives that
         // to a deck. So take it first, every time: Traktor does not say who has it. The clock keeps it afterwards.
-        void BendMaster(int input, string bend)
+        void StartTempo(int input, long now)
         {
             Tap("autoMasterOff");
             Tap("clockMaster");
-            Press(input, bend);
+            hub.TempoBy = this;
+            repeatInput = input;
+            repeatSince = now;
+            repeatAt = now + 350;
+            TempoStep(input);
+        }
+
+        void TempoStep(int input) { Tap(input == Keymap.InputFor(Ctx.Deck, "@tempoUp") ? "tempoUp" : "tempoDown"); }
+
+        const int TempoBurst = 16;    // steps sent per repeat while held; a tap stays one step, for fine control
+
+        // While held: 10 repeats a second, rising to 30 over three seconds, each of TempoBurst steps.
+        // One pad at a time, the last one to press.
+        void HoldTempo(long now)
+        {
+            if (repeatInput == 0 || now < repeatAt) return;
+            if (hub.TempoBy != this) { repeatInput = 0; return; }
+            for (int i = 0; i < TempoBurst; i++) TempoStep(repeatInput);
+            repeatAt = now + Math.Max(33, 100 - (now - repeatSince) / 45);
         }
 
         void SetTreeFocus(bool tree)

@@ -101,11 +101,16 @@ namespace PadDeck
                 G("focus" + "ABCD"[d], "Deck focus " + "ABCD"[d], 9, Mode.Direct, Kind.Int, d, 0, 3);
             // Master clock tempo bend, for as long as the button is held. IDs from cmdr's KnownCommands
             // (2476 = Tempo Bend Up, 2477 = Tempo Bend Down). They do nothing audible while a deck is tempo master.
+            // No longer on a pad (LT / RT set the tempo itself, below); kept so that later notes keep their numbers.
             G("masterDown",  "Master tempo bend down (hold)", 2477, Mode.Hold, Kind.Bool, 0, 0, 1);
             G("masterUp",    "Master tempo bend up (hold)",   2476, Mode.Hold, Kind.Bool, 0, 0, 1);
             // New global actions go at the end, so the notes above keep their numbers.
             G("autoMasterOff", "Master clock: AUTO master off", 60, Mode.Direct, Kind.Bool, 0, 0, 1);
             G("clockMaster",   "Master clock is tempo master",  69, Mode.Direct, Kind.Int, -1, -1, 3);   // -1 = clock, 0-3 = decks
+            // Set Master Tempo, 40-300 BPM. The step is Traktor's default resolution (1/16): with
+            // 0.1/260 one step was seen to be about 0.001 BPM, so this should be roughly 0.06 to 0.16.
+            G("tempoDown",   "Master tempo down one step",    64, Mode.Dec, Kind.Float, 0, 40, 300);
+            G("tempoUp",     "Master tempo up one step",      64, Mode.Inc, Kind.Float, 0, 40, 300);
         }
 
         public static Act Get(string key) { return byKey[key]; }
