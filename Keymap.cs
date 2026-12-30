@@ -40,8 +40,8 @@ namespace PadDeck
 
         static Keymap()
         {
-            K(Ctx.Global, Btn.View,  "@top",     "One pad: deck A, with LB deck C. Two pads: top deck (left A, right B)");
-            K(Ctx.Global, Btn.Menu,  "@bottom",  "One pad: deck B, with LB deck D. Two pads: bottom deck (left C, right D)");
+            K(Ctx.Global, Btn.View,  "@top",     "One pad: deck A, with LB deck C. Two pads: both go to the top decks (left A, right B)");
+            K(Ctx.Global, Btn.Menu,  "@bottom",  "One pad: deck B, with LB deck D. Two pads: both go to the bottom decks (left C, right D)");
             K(Ctx.Global, Btn.Share, "@browser", "Enter / leave browser mode, for both pads at once");
             K(Ctx.Global, Btn.Guide, "@claim",   "Claim or swap this pad's side. Left = 1 long buzz, right = 2");
 
@@ -228,6 +228,8 @@ namespace PadDeck
             var s = new StringBuilder("# PadDeck cheat sheet\n\n(generated from Keymap.cs)\n\n"
                 + "**One pad: View = deck A, Menu = deck B** (LB + View = C, LB + Menu = D). Buzzes: A 1, B 2, C 3, D 4.\n\n"
                 + "Two pads: left pad = decks A / C, right pad = decks B / D, and View / Menu buzz 1 (top) or 2 (bottom).\n"
+                + "They switch together: View on either pad puts them on A and B, Menu on C and D.\n"
+                + "Choosing a deck also makes its pair (A and B, or C and D) big in Traktor and the other pair a thin strip.\n"
                 + "In deck mode the only stick control is a flick of the left stick to either side.\n"
                 + "Sync is on by default: loading from the pad, or your first button on a deck, switches it on.\n"
                 + "Without a Share button set up, press View + Menu together for browser mode.\n");
@@ -254,10 +256,13 @@ namespace PadDeck
                 + "\n## One pad (only one connected; also try it after switching a second pad off)\n"
                 + "- [ ] View: deck A, 1 buzz. Menu: deck B, 2 buzzes. Play, cue, sync, loop and load all follow\n"
                 + "- [ ] LB + View: deck C, 3 buzzes. LB + Menu: deck D, 4 buzzes\n"
+                + "- [ ] Choosing A or B: A and B are big, C and D thin strips. Choosing C or D: the other way round. All four keep playing\n"
                 + "- [ ] Hold B (cue) on A, press Menu while holding: A stops cueing, B does not start\n"
                 + "\n## Pads\n"
                 + "- [ ] Xbox on the left pad: 1 long buzz. Xbox on the right pad: 2 long buzzes\n"
-                + "- [ ] Xbox again on one pad: the two swap sides; press it once more to swap back\n");
+                + "- [ ] Xbox again on one pad: the two swap sides; press it once more to swap back\n"
+                + "- [ ] Menu on the left pad: it plays C and the right pad plays D. View: A and B again. Same from the right pad\n"
+                + "- [ ] Hold B (cue) on the right pad, press Menu on the left: B keeps cueing until you let go\n");
             string[] decks = { "A: left pad, press View", "C: left pad, press Menu", "B: right pad, press View", "D: right pad, press Menu" };
             foreach (var d in decks)
             {

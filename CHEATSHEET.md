@@ -5,6 +5,8 @@
 **One pad: View = deck A, Menu = deck B** (LB + View = C, LB + Menu = D). Buzzes: A 1, B 2, C 3, D 4.
 
 Two pads: left pad = decks A / C, right pad = decks B / D, and View / Menu buzz 1 (top) or 2 (bottom).
+They switch together: View on either pad puts them on A and B, Menu on C and D.
+Choosing a deck also makes its pair (A and B, or C and D) big in Traktor and the other pair a thin strip.
 In deck mode the only stick control is a flick of the left stick to either side.
 Sync is on by default: loading from the pad, or your first button on a deck, switches it on.
 Without a Share button set up, press View + Menu together for browser mode.
@@ -13,8 +15,8 @@ Without a Share button set up, press View + Menu together for browser mode.
 
 | Control | Does |
 |---|---|
-| View | One pad: deck A, with LB deck C. Two pads: top deck (left A, right B) |
-| Menu | One pad: deck B, with LB deck D. Two pads: bottom deck (left C, right D) |
+| View | One pad: deck A, with LB deck C. Two pads: both go to the top decks (left A, right B) |
+| Menu | One pad: deck B, with LB deck D. Two pads: both go to the bottom decks (left C, right D) |
 | Share | Enter / leave browser mode, for both pads at once |
 | Xbox | Claim or swap this pad's side. Left = 1 long buzz, right = 2 |
 

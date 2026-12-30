@@ -598,7 +598,7 @@ function renderSetup() {
   if (document.activeElement !== $("portName") && !$("portName").dataset.edited) $("portName").value = S.port;
   const rows = [["Platform", S.platform], ["Pads connected", S.pads.filter(p => !p.virtual).length + (S.pads.some(p => p.virtual) ? " (+ virtual)" : "")],
     ["Share button", S.share ? "working" : "not seen: View + Menu together does browser mode"],
-    ["Two-pad mode", S.two ? "on: View and Menu pick the top and bottom deck of each pad's side" : "off: View = deck A, Menu = deck B"],
+    ["Two-pad mode", S.two ? "on: View puts the pads on decks A and B, Menu on C and D" : "off: View = deck A, Menu = deck B"],
     ["Browser preview", S.preview ? "playing" : "off"]];
   const t = $("sessionInfo"), key = JSON.stringify(rows);
   if (t.dataset.key !== key) { t.dataset.key = key; t.replaceChildren(...rows.map(r => h("tr", {}, h("td", {}, r[0]), h("td", {}, r[1])))); }
@@ -646,7 +646,7 @@ for (const id of ["modeDry", "modeDry2"]) $(id).onclick = () => ask({ c: "dry", 
 $("panic").onclick = () => { releaseVirtual(); ask({ c: "panic" }, "Everything released"); };
 $("addVirtual").onclick = () => {
   if (S && S.pads.some(p => !p.virtual) && !S.two &&
-      !confirm("A real pad is connected. With two pads PadDeck changes what View and Menu do (they pick the top and bottom deck) until the virtual pad is removed.\n\nAdd the virtual pad anyway?")) return;
+      !confirm("A real pad is connected. With two pads PadDeck changes what View and Menu do (they move both pads to the top or bottom decks) until the virtual pad is removed.\n\nAdd the virtual pad anyway?")) return;
   ask({ c: "vpad.add" });
 };
 $("resetKeys").onclick = () => { if (confirm("Put every button back to its default?")) ask({ c: "keymap.reset" }, "Buttons are back to the defaults"); };

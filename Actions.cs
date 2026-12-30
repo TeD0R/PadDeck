@@ -82,6 +82,12 @@ namespace PadDeck
             D("moveSizeLoop", "Move size: the loop's length", 2372, Mode.Direct, Kind.Int, 12, 0, 12);
             D("shiftLoopBack", "Move the loop back",         2351, Mode.Dec, Kind.Int, 0, -1, 1);
             D("shiftLoopFwd",  "Move the loop forward",      2351, Mode.Inc, Kind.Int, 0, -1, 1);
+            // Deck Size Selector: Micro 0, Small 1, Essential 2, Full 3, Advanced 4, Parallel Slim 5, Parallel Full 6.
+            // Traktor cannot hide decks A and B, so Micro (a thin strip) is as small as the other pair gets.
+            D("sizeMicro",    "Deck size: Micro",            2300, Mode.Direct, Kind.Int, 0, 0, 6);
+            D("sizeBig",      "Deck size: Parallel Full",    2300, Mode.Direct, Kind.Int, 6, 0, 6);
+            // On a stopped deck Loop Set only places the loop and leaves it off (seen in Traktor 4.5.1), so this follows it.
+            D("loopOn",       "Loop active, after Loop Set", 202, Mode.Direct, Kind.Bool, 1, 0, 1);
 
             G("trackUp",     "Browser: previous track", 3200, Mode.Dec, Kind.Int, 0, -128, 128);
             G("trackDown",   "Browser: next track",     3200, Mode.Inc, Kind.Int, 0, -128, 128);
