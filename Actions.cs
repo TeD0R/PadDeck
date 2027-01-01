@@ -88,7 +88,7 @@ namespace PadDeck
             D("sizeBig",      "Deck size: Parallel Full",    2300, Mode.Direct, Kind.Int, 6, 0, 6);
             // On a stopped deck Loop Set only places the loop and leaves it off (seen in Traktor 4.5.1), so this follows it.
             D("loopOn",       "Loop active, after Loop Set", 202, Mode.Direct, Kind.Bool, 1, 0, 1);
-            // Both pairs get this one while a pad is on C or D.
+            // The size in use, for all four decks. The two above are kept so the other notes keep their numbers.
             D("sizeMedium",   "Deck size: Parallel Slim",    2300, Mode.Direct, Kind.Int, 5, 0, 6);
 
             G("trackUp",     "Browser: previous track", 3200, Mode.Dec, Kind.Int, 0, -128, 128);

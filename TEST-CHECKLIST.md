@@ -10,15 +10,15 @@
 ## One pad (only one connected; also try it after switching a second pad off)
 - [ ] View: deck A, 1 buzz. Menu: deck B, 2 buzzes. Play, cue, sync, loop and load all follow
 - [ ] LB + View: deck C, 3 buzzes. LB + Menu: deck D, 4 buzzes
-- [ ] Choosing A or B: A and B are big, C and D thin strips. Choosing C or D: all four the same medium size. All four keep playing
+- [ ] Choosing any deck: all four stay visible at the same size and keep playing
 - [ ] Hold B (cue) on A, press Menu while holding: A stops cueing, B does not start
 
 ## Pads
 - [ ] Xbox on the left pad: 1 long buzz. Xbox on the right pad: 2 long buzzes
 - [ ] Xbox again on one pad: the two swap sides; press it once more to swap back
-- [ ] Menu on the left pad: it plays C, the right pad still plays B, and all four decks are the same medium size
-- [ ] Then View on the left pad: A and B are big again
-- [ ] Hold B (cue) on the right pad, press Menu on the left: B keeps cueing until you let go
+- [ ] Menu on the left pad: it plays B, the right pad still plays C. All four decks stay the same size
+- [ ] Menu on the right pad: it plays D, the left pad stays on its deck
+- [ ] Hold B (cue) on the right pad, press Menu on the left: the cue on C goes on until you let go
 
 ## Deck A: left pad, press View
 - [ ] 1 short buzz, and deck focus moves to this deck
@@ -43,7 +43,7 @@
 - [ ] LB + D-pad left: Move the loop back by its length
 - [ ] LB + D-pad right: Move the loop forward by its length
 
-## Deck C: left pad, press Menu
+## Deck B: left pad, press Menu
 - [ ] 2 short buzzes, and deck focus moves to this deck
 - [ ] A: Play / pause
 - [ ] B: Cue (held)
@@ -66,7 +66,7 @@
 - [ ] LB + D-pad left: Move the loop back by its length
 - [ ] LB + D-pad right: Move the loop forward by its length
 
-## Deck B: right pad, press View
+## Deck C: right pad, press View
 - [ ] 1 short buzz, and deck focus moves to this deck
 - [ ] A: Play / pause
 - [ ] B: Cue (held)
@@ -125,8 +125,8 @@
 - [ ] LT: Page up
 - [ ] RT: Page down
 - [ ] Left stick up/down: Scroll; push further or hold longer to go faster
-- [ ] LB + X: Load into the other side's deck (A<->B, C<->D), then both pads go back to deck mode
-- [ ] View, then Share again, then A: loads into the top deck. Repeat with Menu for the bottom deck
+- [ ] LB + X: Load into the other deck of the pair (A<->B, C<->D), then both pads go back to deck mode
+- [ ] View, then Share again, then A: loads into A (left pad) or C (right pad). Repeat with Menu for B or D
 - [ ] A / B / Y do not play, cue or sync while browsing
 - [ ] Share: layout restored
 
@@ -143,14 +143,14 @@
 - [ ] LT: Page up
 - [ ] RT: Page down
 - [ ] Left stick up/down: Scroll; push further or hold longer to go faster
-- [ ] LB + X: Load into the other side's deck (A<->B, C<->D), then both pads go back to deck mode
-- [ ] View, then Share again, then A: loads into the top deck. Repeat with Menu for the bottom deck
+- [ ] LB + X: Load into the other deck of the pair (A<->B, C<->D), then both pads go back to deck mode
+- [ ] View, then Share again, then A: loads into A (left pad) or C (right pad). Repeat with Menu for B or D
 - [ ] A / B / Y do not play, cue or sync while browsing
 - [ ] Share: layout restored
 
 ## Safety
-- [ ] Hold B (cue) on A, press Menu while holding: A stops cueing, C does not start
-- [ ] Same on the right pad from B to D
+- [ ] Hold B (cue) on A, press Menu while holding: A stops cueing, B does not start
+- [ ] Same on the right pad from C to D
 - [ ] Hold RB (flux) and press Menu: flux ends on the first deck
 - [ ] Hold LT (master tempo down) and press Menu: the tempo stops changing and stays there
 - [ ] Hold B and press Share: cue stops

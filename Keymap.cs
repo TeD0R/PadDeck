@@ -40,8 +40,8 @@ namespace PadDeck
 
         static Keymap()
         {
-            K(Ctx.Global, Btn.View,  "@top",     "One pad: deck A, with LB deck C. Two pads: this pad's top deck (left A, right B)");
-            K(Ctx.Global, Btn.Menu,  "@bottom",  "One pad: deck B, with LB deck D. Two pads: this pad's bottom deck (left C, right D)");
+            K(Ctx.Global, Btn.View,  "@top",     "One pad: deck A, with LB deck C. Two pads: this pad's first deck (left A, right C)");
+            K(Ctx.Global, Btn.Menu,  "@bottom",  "One pad: deck B, with LB deck D. Two pads: this pad's second deck (left B, right D)");
             K(Ctx.Global, Btn.Share, "@browser", "Enter / leave browser mode, for both pads at once");
             K(Ctx.Global, Btn.Guide, "@claim",   "Claim or swap this pad's side. Left = 1 long buzz, right = 2");
 
@@ -80,7 +80,7 @@ namespace PadDeck
             K(Ctx.Browser, Btn.RT,    "@pageDown",   "Page down");
             K(Ctx.Browser, Btn.Stick, "@stick",      "Scroll; push further or hold longer to go faster");
 
-            K(Ctx.BrowserShift, Btn.X, "@loadOther", "Load into the other side's deck (A<->B, C<->D), then both pads go back to deck mode");
+            K(Ctx.BrowserShift, Btn.X, "@loadOther", "Load into the other deck of the pair (A<->B, C<->D), then both pads go back to deck mode");
         }
 
 
@@ -227,10 +227,9 @@ namespace PadDeck
         {
             var s = new StringBuilder("# PadDeck cheat sheet\n\n(generated from Keymap.cs)\n\n"
                 + "**One pad: View = deck A, Menu = deck B** (LB + View = C, LB + Menu = D). Buzzes: A 1, B 2, C 3, D 4.\n\n"
-                + "Two pads: left pad = decks A / C, right pad = decks B / D, and View / Menu buzz 1 (top) or 2 (bottom).\n"
+                + "Two pads: left pad = decks A / B, right pad = decks C / D, and View / Menu buzz 1 (A or C) or 2 (B or D).\n"
                 + "Each pad switches on its own: View and Menu leave the other pad on its deck.\n"
-                + "With every pad on A or B, those two are big in Traktor and C and D are thin strips.\n"
-                + "Choosing C or D on any pad gives all four decks the same medium size, until no pad is on C or D.\n"
+                + "All four decks stay visible in Traktor, at the same size.\n"
                 + "In deck mode the only stick control is a flick of the left stick to either side.\n"
                 + "Sync is on by default: loading from the pad, or your first button on a deck, switches it on.\n"
                 + "Without a Share button set up, press View + Menu together for browser mode.\n");
@@ -257,15 +256,15 @@ namespace PadDeck
                 + "\n## One pad (only one connected; also try it after switching a second pad off)\n"
                 + "- [ ] View: deck A, 1 buzz. Menu: deck B, 2 buzzes. Play, cue, sync, loop and load all follow\n"
                 + "- [ ] LB + View: deck C, 3 buzzes. LB + Menu: deck D, 4 buzzes\n"
-                + "- [ ] Choosing A or B: A and B are big, C and D thin strips. Choosing C or D: all four the same medium size. All four keep playing\n"
+                + "- [ ] Choosing any deck: all four stay visible at the same size and keep playing\n"
                 + "- [ ] Hold B (cue) on A, press Menu while holding: A stops cueing, B does not start\n"
                 + "\n## Pads\n"
                 + "- [ ] Xbox on the left pad: 1 long buzz. Xbox on the right pad: 2 long buzzes\n"
                 + "- [ ] Xbox again on one pad: the two swap sides; press it once more to swap back\n"
-                + "- [ ] Menu on the left pad: it plays C, the right pad still plays B, and all four decks are the same medium size\n"
-                + "- [ ] Then View on the left pad: A and B are big again\n"
-                + "- [ ] Hold B (cue) on the right pad, press Menu on the left: B keeps cueing until you let go\n");
-            string[] decks = { "A: left pad, press View", "C: left pad, press Menu", "B: right pad, press View", "D: right pad, press Menu" };
+                + "- [ ] Menu on the left pad: it plays B, the right pad still plays C. All four decks stay the same size\n"
+                + "- [ ] Menu on the right pad: it plays D, the left pad stays on its deck\n"
+                + "- [ ] Hold B (cue) on the right pad, press Menu on the left: the cue on C goes on until you let go\n");
+            string[] decks = { "A: left pad, press View", "B: left pad, press Menu", "C: right pad, press View", "D: right pad, press Menu" };
             foreach (var d in decks)
             {
                 s.Append("\n## Deck " + d + "\n");
@@ -277,13 +276,13 @@ namespace PadDeck
                 s.Append("\n## Browser mode, " + side + " pad\n");
                 s.Append("- [ ] Share: browser maximizes\n");
                 Rows(s, Ctx.Browser, Ctx.BrowserShift);
-                s.Append("- [ ] View, then Share again, then A: loads into the top deck. Repeat with Menu for the bottom deck\n");
+                s.Append("- [ ] View, then Share again, then A: loads into A (left pad) or C (right pad). Repeat with Menu for B or D\n");
                 s.Append("- [ ] A / B / Y do not play, cue or sync while browsing\n");
                 s.Append("- [ ] Share: layout restored\n");
             }
             s.Append("\n## Safety\n"
-                + "- [ ] Hold B (cue) on A, press Menu while holding: A stops cueing, C does not start\n"
-                + "- [ ] Same on the right pad from B to D\n"
+                + "- [ ] Hold B (cue) on A, press Menu while holding: A stops cueing, B does not start\n"
+                + "- [ ] Same on the right pad from C to D\n"
                 + "- [ ] Hold RB (flux) and press Menu: flux ends on the first deck\n"
                 + "- [ ] Hold LT (master tempo down) and press Menu: the tempo stops changing and stays there\n"
                 + "- [ ] Hold B and press Share: cue stops\n"

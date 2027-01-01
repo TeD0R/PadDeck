@@ -137,6 +137,7 @@ namespace PadDeck
             Remember(m);
             Buzz(m, m.Side == Side.Left ? 1 : 2, true);
             Log(m.Side + " pad -> deck " + "ABCD"[m.Deck]);
+            ShowDecks();
         }
 
         public void Remember(Mapper m)
@@ -206,18 +207,13 @@ namespace PadDeck
             Tap("focus" + "ABCD"[deck]);
         }
 
-        // What is big in Traktor: A and B large with C and D as thin strips, until a pad is on C or D. Then all four decks
-        // get the same medium size, so that e.g. C and B can both be read: sizes belong to pairs (A and B, C and D), and
-        // Traktor cannot show C next to B. Pads without a side do not count. Only for an explicit deck choice, not on
-        // every focus change. Sent every time, since Traktor does not say what is on screen. Shrink first, to make room.
-        // Traktor 4.5.1 reads the command's deck as the number of the pair: deck A's resizes A and B, deck B's
-        // resizes C and D, and deck C's resizes A and B again (seen in Traktor).
+        // All four decks at the same readable size, always. Sent when a pad gets its side and on every deck choice, since
+        // Traktor does not say what is on screen. Sizes belong to pairs, and Traktor 4.5.1 reads the command's deck as the
+        // number of the pair: deck A's resizes A and B, deck B's resizes C and D (seen in Traktor).
         public void ShowDecks()
         {
-            bool all = false;
-            foreach (var p in Pads) if (p.Side != Side.None && p.Bottom) all = true;
-            if (all) { TapDeck(0, "sizeMedium"); TapDeck(1, "sizeMedium"); }
-            else { TapDeck(1, "sizeMicro"); TapDeck(0, "sizeBig"); }
+            TapDeck(0, "sizeMedium");
+            TapDeck(1, "sizeMedium");
         }
 
         void TapDeck(int deck, string key)
@@ -281,7 +277,7 @@ namespace PadDeck
         public string Id, Name;
         public PadInput Last;        // the latest input, for the web UI
         public Side Side;
-        public bool Bottom;
+        public bool Second;         // on the second deck of its side: B or D
 
         int prev;
         bool lt, rt, primed;
@@ -297,7 +293,8 @@ namespace PadDeck
 
         public Mapper(Hub hub) { this.hub = hub; }
 
-        public int Deck { get { return (Side == Side.Right ? 1 : 0) + (Bottom ? 2 : 0); } }
+        // The left pad has decks A and B, the right pad C and D.
+        public int Deck { get { return (Side == Side.Right ? 2 : 0) + (Second ? 1 : 0); } }
 
         int Channel(Act a) { return a.Global ? Actions.GlobalChannel : Actions.FirstDeckChannel + Deck; }
 
@@ -472,22 +469,18 @@ namespace PadDeck
             int both = top | bottom;
             if (!hub.ShareAvailable && (down & both) == both)
             {
-                if ((pressed & both) != both)
-                {
-                    SetDeck(deckBeforeChord);
-                    hub.ShowDecks();
-                }
+                if ((pressed & both) != both) SetDeck(deckBeforeChord);
                 hub.ToggleBrowser(this);
                 hub.Focus(Deck);
                 return;
             }
             deckBeforeChord = Deck;
             bool second = (pressed & bottom) != 0;
-            if (hub.TwoPads)     // each pad keeps its side and moves on its own: View = top deck, Menu = bottom
-                SetDeck((Deck & 1) + (second ? 2 : 0));
+            if (hub.TwoPads)     // each pad keeps its own two decks: View = A or C, Menu = B or D
+                SetDeck((Deck & 2) + (second ? 1 : 0));
             else                 // one pad on its own: View = A, Menu = B, with LB held C and D
                 SetDeck((second ? 1 : 0) + ((down & Btn.LB) != 0 ? 2 : 0));
-            hub.Buzz(this, hub.TwoPads ? (Bottom ? 2 : 1) : Deck + 1, false);
+            hub.Buzz(this, hub.TwoPads ? (Second ? 2 : 1) : Deck + 1, false);
             hub.Log("Pad -> deck " + "ABCD"[Deck]);
             hub.Focus(Deck);
             hub.ShowDecks();
@@ -498,8 +491,8 @@ namespace PadDeck
         {
             if (deck == Deck) return;
             ReleaseAll();
-            Side = (deck & 1) != 0 ? Side.Right : Side.Left;
-            Bottom = (deck & 2) != 0;
+            Side = (deck & 2) != 0 ? Side.Right : Side.Left;
+            Second = (deck & 1) != 0;
             hub.Remember(this);
         }
 
@@ -567,7 +560,7 @@ namespace PadDeck
                 case "@loopFwd": MoveLoop(input, "shiftLoopFwd"); break;
                 case "hotcue1": case "hotcue3": case "hotcue4": HotcuePlay(b.Action, now); break;
                 case "@load": Load(Deck); break;
-                case "@loadOther": Load(Deck ^ 1); break;       // same row, other side
+                case "@loadOther": Load(Deck ^ 1); break;       // the other deck of the same two
                 case "@preview": hub.TogglePreview(); break;
                 case "@tempoDown": case "@tempoUp": StartTempo(input, now); break;
                 case "@pane": SetTreeFocus(!hub.TreeFocus); break;

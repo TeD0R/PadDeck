@@ -64,7 +64,7 @@ namespace PadDeck
             return n;
         }
 
-        // Two connected pads, sides claimed, both on their top deck.
+        // Two connected pads, sides claimed, on decks A and C.
         static void Fresh()
         {
             if (cap != null) allSeen.UnionWith(cap.Seen);
@@ -149,31 +149,22 @@ namespace PadDeck
 
         static void DeckView()
         {
-            const string AB = "B- A+", All = "A= B=";
+            const string All = "A= B=";
             Fresh();
-            Check("view: left View shows A and B", Sizes(Click(left, Btn.View)), AB);
-            Check("view: left on C, right on B: all medium", Sizes(Click(left, Btn.Menu)), All);
-            Check("view: right View, left still on C: all medium", Sizes(Click(right, Btn.View)), All);
-            Check("view: both on C and D: all medium", Sizes(Click(right, Btn.Menu)), All);
-            Check("view: left on A, right on D: all medium", Sizes(Click(left, Btn.View)), All);
+            foreach (var m in new[] { left, right })
+                foreach (int b in new[] { Btn.Menu, Btn.View })
+                    Check("view: every deck choice shows all four", Sizes(Click(m, b)), All);
             Check("view: playing does not send it again", Sizes(Click(right, Btn.A) + " " + Click(left, Btn.A) + " " + Click(right, Btn.A)), "");
-            Check("view: back on A and B: those are big", Sizes(Click(right, Btn.View)), AB);
             Check("view: the browser leaves it alone", Sizes(Click(left, Btn.Share) + " " + Click(left, Btn.Share)), "");
+            hub.Disconnect(right);
+            foreach (int b in new[] { Btn.Menu, Btn.View, Btn.LB | Btn.Menu, Btn.LB | Btn.View })
+                Check("view, one pad: every deck choice shows all four", Sizes(Click(left, b)), All);
             Check("view: nothing stuck", cap.Open.Count, 0);
 
-            // View + Menu for the browser: the first of the two to land is taken back, on screen too.
-            Fresh();
-            hub.ShareAvailable = false;
-            Click(left, Btn.View);
-            Step(left, P(Btn.Menu));
-            Check("view: chord puts A and B back", Sizes(Step(left, P(Btn.Menu | Btn.View))), AB);
-            Check("view: chord opened the browser", hub.Browsing, true);
-            Step(left, P());
-
-            hub.Disconnect(right);
-            Click(left, Btn.Share);
-            Check("view, one pad: LB + Menu (D): all medium", Sizes(Click(left, Btn.LB | Btn.Menu)), All);
-            Check("view, one pad: Menu shows A and B", Sizes(Click(left, Btn.Menu)), AB);
+            cap = new Capture(); hub = new Hub(cap);
+            left = hub.Connect(); now = 1000;
+            Step(left, P()); now += 2000;
+            Check("view: a pad getting its side shows all four", Sizes(Click(left, Btn.Guide)), All);
         }
 
         // Two pads: a deck choice moves only the pad it is made on.
@@ -183,8 +174,8 @@ namespace PadDeck
             {
                 Fresh();
                 Mapper one = byLeft ? left : right, other = byLeft ? right : left;
-                string who = byLeft ? "left" : "right", top = byLeft ? "B" : "A", own = byLeft ? "C" : "D";
-                string apart = byLeft ? "2,1" : "0,3";
+                string who = byLeft ? "left" : "right", top = byLeft ? "C" : "A", own = byLeft ? "B" : "D";
+                string apart = byLeft ? "1,2" : "0,3";
                 var s = Click(one, Btn.Menu);
                 Check(who + " Menu: only that pad moves", left.Deck + "," + right.Deck, apart);
                 Check(who + " Menu: focus goes to its deck", Count(s, "+focus" + own), 1);
@@ -194,10 +185,10 @@ namespace PadDeck
                 Click(one, Btn.Menu);
                 Check(who + " Menu again: no change", left.Deck + "," + right.Deck, apart);
                 Click(other, Btn.Menu);
-                Check("then the other pad's Menu: both on the bottom decks", left.Deck + "," + right.Deck, "2,3");
+                Check("then the other pad's Menu: on B and D", left.Deck + "," + right.Deck, "1,3");
                 Click(one, Btn.View);
                 Click(other, Btn.View);
-                Check("View on each: both back on top", left.Deck + "," + right.Deck, "0,1");
+                Check("View on each: back on A and C", left.Deck + "," + right.Deck, "0,2");
 
                 Step(other, P(Btn.B));
                 s = Click(one, Btn.Menu);
@@ -211,7 +202,7 @@ namespace PadDeck
                 hub.ShareAvailable = false;
                 Step(one, P(Btn.Menu));
                 Step(one, P(Btn.Menu | Btn.View));
-                Check(who + " chord puts the pad back", left.Deck + "," + right.Deck + "," + hub.Browsing, "0,1,True");
+                Check(who + " chord puts the pad back", left.Deck + "," + right.Deck + "," + hub.Browsing, "0,2,True");
                 Step(one, P());
             }
 
@@ -227,10 +218,8 @@ namespace PadDeck
             Fresh();
             hub.Disconnect(right);
             var t = hub.Connect(); Step(t, P());
-            t.Bottom = true;
-            Check("an unclaimed pad does not count for the view", Sizes(Click(left, Btn.View)), "B- A+");
             Click(left, Btn.Menu);
-            Check("an unclaimed pad stays unclaimed", left.Deck + "," + t.Side, "2,None");
+            Check("an unclaimed pad stays unclaimed", left.Deck + "," + t.Side, "1,None");
         }
 
         static void OnePad()
@@ -282,9 +271,9 @@ namespace PadDeck
                 Mapper stays = leftStays ? left : right, leaves = leftStays ? right : left;
                 string who = leftStays ? "left" : "right";
                 Click(stays, Btn.Menu);
-                Check(who + " of two pads: Menu means bottom deck", stays.Deck, leftStays ? 2 : 3);
+                Check(who + " of two pads: Menu means its second deck", stays.Deck, leftStays ? 1 : 3);
                 hub.Disconnect(leaves);
-                Check(who + " pad left alone stays on its deck", stays.Deck, leftStays ? 2 : 3);
+                Check(who + " pad left alone stays on its deck", stays.Deck, leftStays ? 1 : 3);
                 for (int i = 0; i < 4; i++)
                 {
                     buzzes.Clear();
@@ -294,13 +283,13 @@ namespace PadDeck
                 }
 
                 // The other pad comes back while this one is on its old side: it takes the free side.
-                Click(stays, leftStays ? Btn.Menu : Btn.View);
+                Click(stays, leftStays ? Btn.LB | Btn.View : Btn.View);
                 var t = hub.Connect(); Step(t, P());
                 hub.Identify(t, leaves.Id);
                 Check(who + " pad joined again: two sides", stays.Side != leaves.Side && leaves.Side != Side.None, true);
-                int side = stays.Deck & 1;
+                int first = stays.Deck & 2;
                 Click(stays, Btn.Menu);
-                Check(who + " pad joined again: Menu means bottom deck", stays.Deck, side + 2);
+                Check(who + " pad joined again: Menu means its second deck", stays.Deck, first + 1);
             }
         }
 
@@ -316,7 +305,7 @@ namespace PadDeck
                 {
                     Fresh();
                     var m = isRight ? right : left;
-                    string deck = isRight ? (bottom ? "D" : "B") : (bottom ? "C" : "A");
+                    string deck = isRight ? (bottom ? "D" : "C") : (bottom ? "B" : "A");
                     Click(m, bottom ? Btn.Menu : Btn.View);
                     Check(deck + " select buzz", string.Join(",", buzzes.ToArray()), (isRight ? "R" : "L") + (bottom ? "2short" : "1short"));
                     Click(m, Btn.L3);
@@ -366,8 +355,8 @@ namespace PadDeck
                     Step(m, P(Btn.LB | Btn.Up));
                     Check(deck + " release after shift let go first", Step(m, P()), "-" + deck + ":loopBigger");
                     Click(m, bottom ? Btn.View : Btn.Menu);
-                    Check(deck + " other deck jumps too", Count(Click(m, Btn.Right), "+" + (isRight ? (bottom ? "B" : "D") : (bottom ? "A" : "C")) + ":loopMoveFwd"), 1);
-                    Check(deck + " other deck has its own loop", Count(ClickAndWait(m, Btn.X), "+" + (isRight ? (bottom ? "B" : "D") : (bottom ? "A" : "C")) + ":loopSet"), 1);
+                    Check(deck + " other deck jumps too", Count(Click(m, Btn.Right), "+" + (isRight ? (bottom ? "C" : "D") : (bottom ? "A" : "B")) + ":loopMoveFwd"), 1);
+                    Check(deck + " other deck has its own loop", Count(ClickAndWait(m, Btn.X), "+" + (isRight ? (bottom ? "C" : "D") : (bottom ? "A" : "B")) + ":loopSet"), 1);
                 }
             Fresh();
             Step(left, P(Btn.LB | Btn.B));
@@ -383,8 +372,8 @@ namespace PadDeck
             Check("and finishes once", Hold(left, P(), 300), "-A:hotcue3 +A:start -A:start");
             Check("nothing left on", cap.Open.Count, 0);
             Fresh();
-            Check("focus follows the last pad used",Click(right, Btn.A), "+focusB -focusB +B:play -B:play");
-            Check("focus not resent", Click(right, Btn.A), "+B:play -B:play");
+            Check("focus follows the last pad used",Click(right, Btn.A), "+focusC -focusC +C:play -C:play");
+            Check("focus not resent", Click(right, Btn.A), "+C:play -C:play");
         }
 
         static void Safety()
@@ -393,7 +382,7 @@ namespace PadDeck
             Step(left, P(Btn.B));
             var s = Step(left, P(Btn.B | Btn.Menu));
             Check("deck switch mid-cue releases on the old deck", Count(s, "-A:cue"), 1);
-            Check("held cue does not restart on the new deck", Count(s, "+C:cue") + Count(Hold(left, P(Btn.B), 200), "+C:cue"), 0);
+            Check("held cue does not restart on the new deck", Count(s, "+B:cue") + Count(Hold(left, P(Btn.B), 200), "+B:cue"), 0);
             Check("late release is silent", Step(left, P()), "");
             Check("nothing stuck", cap.Open.Count, 0);
 
@@ -402,7 +391,7 @@ namespace PadDeck
             Step(right, P(Btn.B));
             hub.Disconnect(left);
             Check("disconnect releases that pad only", cap.Take(), "-A:cue");
-            Check("other pad still holds", cap.Open.Contains("B:cue"), true);
+            Check("other pad still holds", cap.Open.Contains("C:cue"), true);
 
             Fresh();
             Step(left, P(Btn.B));
@@ -439,11 +428,11 @@ namespace PadDeck
             Check("drift and half pushes do nothing", Step(left, P(0, 0, 0, 9000, 0)) + Step(left, P(0, 0, 0, 20000, 0)), "");
             Check("nor does a mostly vertical push", Step(left, P(0, 0, 0, 25000, 32000)), "");
             Step(left, P());
-            Check("the other pad moves its own deck", Count(Step(right, right1), "+B:jumpFwd1"), 1);
+            Check("the other pad moves its own deck", Count(Step(right, right1), "+C:jumpFwd1"), 1);
 
             Fresh();
             Step(left, right1);
-            Check("a held stick does not jump the next deck", Count(Step(left, P(Btn.Menu, 0, 0, 32767, 0)) + " " + Hold(left, right1, 200), "+C:jumpFwd1"), 0);
+            Check("a held stick does not jump the next deck", Count(Step(left, P(Btn.Menu, 0, 0, 32767, 0)) + " " + Hold(left, right1, 200), "+B:jumpFwd1"), 0);
 
             Fresh();
             Click(left, Btn.Share);
@@ -468,13 +457,13 @@ namespace PadDeck
             Check("loading a track forgets its loop", ClickAndWait(left, Btn.X), "+A:syncOn -A:syncOn +A:loopSet -A:loopSet +A:loopOn -A:loopOn");
 
             Fresh();
-            Click(left, Btn.Menu);      // deck C, untouched so far
+            Click(left, Btn.Menu);      // deck B, untouched so far
             Check("LB alone sends nothing", Click(left, Btn.LB), "");
-            Check("first press on a deck turns sync on", Click(left, Btn.A), "+C:syncOn -C:syncOn +C:play -C:play");
-            Check("later presses leave sync alone", Click(left, Btn.A), "+C:play -C:play");
+            Check("first press on a deck turns sync on", Click(left, Btn.A), "+B:syncOn -B:syncOn +B:play -B:play");
+            Check("later presses leave sync alone", Click(left, Btn.A), "+B:play -B:play");
             Click(left, Btn.Share);
-            Check("a loaded track gets sync at once", Count(Click(left, Btn.A), "+C:syncOn"), 1);
-            Check("and again on its first press", Click(left, Btn.A), "+C:syncOn -C:syncOn +C:play -C:play");
+            Check("a loaded track gets sync at once", Count(Click(left, Btn.A), "+B:syncOn"), 1);
+            Check("and again on its first press", Click(left, Btn.A), "+B:syncOn -B:syncOn +B:play -B:play");
 
             Fresh();
             var s = Click(left, Btn.Share);
@@ -485,19 +474,19 @@ namespace PadDeck
             s = Click(right, Btn.Share);
             Check("share on either pad leaves and restores", Count(s, "+restore") + "," + hub.Browsing, "1,False");
             Check("left pad plays again", Count(Click(left, Btn.A), "+A:play"), 1);
-            Check("right pad plays again", Count(Click(right, Btn.A), "+B:play"), 1);
+            Check("right pad plays again", Count(Click(right, Btn.A), "+C:play"), 1);
 
             Fresh();
             Click(left, Btn.Share);
             s = Click(right, Btn.A);
-            Check("A loads into the deck of the pad it is pressed on", Count(s, "+B:load") + "," + Count(s, "+A:load"), "1,0");
-            Check("and both pads are back on decks", Count(Click(left, Btn.A), "+A:play") + Count(Click(right, Btn.A), "+B:play"), 2);
+            Check("A loads into the deck of the pad it is pressed on", Count(s, "+C:load") + "," + Count(s, "+A:load"), "1,0");
+            Check("and both pads are back on decks", Count(Click(left, Btn.A), "+A:play") + Count(Click(right, Btn.A), "+C:play"), 2);
 
             Fresh();
             Step(right, P(Btn.B));
             s = Click(left, Btn.Share);
-            Check("opening the browser does not cut the other pad's cue", Count(s, "-B:cue"), 0);
-            Check("which ends when it lets go", Step(right, P()), "-B:cue");
+            Check("opening the browser does not cut the other pad's cue", Count(s, "-C:cue"), 0);
+            Check("which ends when it lets go", Step(right, P()), "-C:cue");
             Click(left, Btn.Share);
             Hold(right, P(0, 0, 0, 0, -32768), 100);
             Click(left, Btn.Share);
@@ -558,7 +547,7 @@ namespace PadDeck
                 {
                     Fresh();
                     var m = isRight ? right : left;
-                    string other = isRight ? (bottom ? "C" : "A") : (bottom ? "D" : "B");
+                    string other = isRight ? (bottom ? "C" : "D") : (bottom ? "A" : "B");
                     Click(m, bottom ? Btn.Menu : Btn.View);
                     Click(m, Btn.Share);
                     Step(m, P(Btn.LB));
@@ -615,7 +604,7 @@ namespace PadDeck
             Check("right pad gets its side back", back == r && back.Side == Side.Right, true);
             t = hub.Connect(); Step(t, P());
             back = hub.Identify(t, "aaaaaaaaaaaa");
-            Check("left pad gets side and deck back", back == l && back.Side == Side.Left && back.Deck == 2, true);
+            Check("left pad gets side and deck back", back == l && back.Side == Side.Left && back.Deck == 1, true);
             Step(r, P(Btn.Guide)); Step(r, P());
             Check("wake-up press does not swap", r.Side, Side.Right);
             Check("saved", hub.Saved["aaaaaaaaaaaa"] + "/" + hub.Saved["bbbbbbbbbbbb"], "Left/Right");

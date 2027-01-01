@@ -68,7 +68,7 @@ namespace PadDeck
             ui.Attach(hub);
             StartUi(ui);
 
-            Console.WriteLine("PadDeck  -  Xbox button = claim side, View/Menu = top/bottom deck, Ctrl+C = quit");
+            Console.WriteLine("PadDeck  -  Xbox button = claim side, View/Menu = deck, Ctrl+C = quit");
             Console.WriteLine(raw.HasShare ? "Share = browser mode."
                 : "Share is not set up yet (run probe\\Run probe.bat). Until then: View + Menu together = browser mode.");
 

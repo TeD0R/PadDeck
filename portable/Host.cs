@@ -117,7 +117,7 @@ namespace PadDeck
                 }
             }
 
-            Console.WriteLine("PadDeck  -  Xbox button = claim side, View/Menu = top/bottom deck, Ctrl+C = quit");
+            Console.WriteLine("PadDeck  -  Xbox button = claim side, View/Menu = deck, Ctrl+C = quit");
             Console.WriteLine("Share = browser mode. Until Share has been seen once, View + Menu together does it too.");
 
             long retryMidi = 0;

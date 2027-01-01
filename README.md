@@ -8,9 +8,8 @@ Traktor cannot read gamepads itself. PadDeck reads them and sends MIDI, and ship
 (`PadDeck.tsi`, generated from the same table that sends the notes).
 
 - **One pad:** View = deck A, Menu = deck B (LB + View / Menu = C / D).
-- **Two pads:** left pad = decks A / C, right pad = decks B / D. Each switches on its own: View = top deck (A or B), Menu = bottom deck (C or D).
-- With every pad on A or B, those two are big in Traktor and C and D are thin strips.
-  Choosing C or D on any pad gives all four decks the same medium size, until no pad is on C or D.
+- **Two pads:** left pad = decks A / B, right pad = decks C / D. Each switches on its own: View = A or C, Menu = B or D.
+- All four decks stay visible in Traktor, at the same size.
 - Play, cue, sync, loops, beat jumps, master tempo, hot cues and a browser mode. All controls:
   **[CHEATSHEET.md](CHEATSHEET.md)**.
 
