@@ -206,19 +206,19 @@ namespace PadDeck
             Tap("focus" + "ABCD"[deck]);
         }
 
-        // Two big decks at a time: this pair (0 = A and B, 1 = C and D) large, the other a thin strip. Only for an
-        // explicit deck choice, not on every focus change.
-        // Sent every time, since Traktor does not say what is on screen. Shrink first, to make room.
-        // Sizes belong to pairs, and Traktor 4.5.1 reads the command's deck as the number of the pair: deck A's
-        // resizes A and B, deck B's resizes C and D, and deck C's resizes A and B again (seen in Traktor).
-        public void ShowPair(int pair)
+        // What is big in Traktor: A and B large with C and D as thin strips, until a pad is on C or D. Then all four decks
+        // get the same medium size, so that e.g. C and B can both be read: sizes belong to pairs (A and B, C and D), and
+        // Traktor cannot show C next to B. Pads without a side do not count. Only for an explicit deck choice, not on
+        // every focus change. Sent every time, since Traktor does not say what is on screen. Shrink first, to make room.
+        // Traktor 4.5.1 reads the command's deck as the number of the pair: deck A's resizes A and B, deck B's
+        // resizes C and D, and deck C's resizes A and B again (seen in Traktor).
+        public void ShowDecks()
         {
-            Shown = pair;
-            if (pair < 0) return;
-            TapDeck(1 - pair, "sizeMicro");
-            TapDeck(pair, "sizeBig");
+            bool all = false;
+            foreach (var p in Pads) if (p.Side != Side.None && p.Bottom) all = true;
+            if (all) { TapDeck(0, "sizeMedium"); TapDeck(1, "sizeMedium"); }
+            else { TapDeck(1, "sizeMicro"); TapDeck(0, "sizeBig"); }
         }
-        public int Shown = -1;               // the pair last asked for, -1 until then
 
         void TapDeck(int deck, string key)
         {
@@ -286,8 +286,7 @@ namespace PadDeck
         int prev;
         bool lt, rt, primed;
         long connectedAt, guideAt;
-        int deckBeforeChord, pairBeforeChord = -1;
-        Mapper movedWith;             // the other pad, if this pad's last deck choice took it along
+        int deckBeforeChord;
         readonly Dictionary<int, int[]> held = new Dictionary<int, int[]>();   // input -> channel, note
 
         readonly Axis stick = new Axis(5, 30);
@@ -476,41 +475,22 @@ namespace PadDeck
                 if ((pressed & both) != both)
                 {
                     SetDeck(deckBeforeChord);
-                    if (movedWith != null) movedWith.FollowRow((pressed & bottom) != 0);   // the second press names the old row
-                    movedWith = null;
-                    if (hub.Shown != pairBeforeChord) hub.ShowPair(pairBeforeChord);
+                    hub.ShowDecks();
                 }
                 hub.ToggleBrowser(this);
                 hub.Focus(Deck);
                 return;
             }
             deckBeforeChord = Deck;
-            pairBeforeChord = hub.Shown;
-            movedWith = null;
             bool second = (pressed & bottom) != 0;
-            if (hub.TwoPads)     // each pad keeps its side: View = top decks (A and B), Menu = bottom (C and D), for both pads
-            {
+            if (hub.TwoPads)     // each pad keeps its side and moves on its own: View = top deck, Menu = bottom
                 SetDeck((Deck & 1) + (second ? 2 : 0));
-                foreach (var p in hub.Pads)
-                    if (p != this && p.Side != Side.None && p.FollowRow(second)) movedWith = p;
-            }
             else                 // one pad on its own: View = A, Menu = B, with LB held C and D
                 SetDeck((second ? 1 : 0) + ((down & Btn.LB) != 0 ? 2 : 0));
             hub.Buzz(this, hub.TwoPads ? (Bottom ? 2 : 1) : Deck + 1, false);
             hub.Log("Pad -> deck " + "ABCD"[Deck]);
             hub.Focus(Deck);
-            hub.ShowPair(Deck >> 1);
-        }
-
-        // The other pad chose a row and this one goes along. What this pad holds (a cue, flux) stays on the old deck
-        // until its button comes up, so the other pad cannot cut it off. False: already there.
-        bool FollowRow(bool bottom)
-        {
-            if (Bottom == bottom) return false;
-            ModeChanged();
-            Bottom = bottom;
-            hub.Log("Other pad -> deck " + "ABCD"[Deck]);
-            return true;
+            hub.ShowDecks();
         }
 
         // Whatever is held is let go on the old deck before the pad moves.

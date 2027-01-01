@@ -10,13 +10,14 @@
 ## One pad (only one connected; also try it after switching a second pad off)
 - [ ] View: deck A, 1 buzz. Menu: deck B, 2 buzzes. Play, cue, sync, loop and load all follow
 - [ ] LB + View: deck C, 3 buzzes. LB + Menu: deck D, 4 buzzes
-- [ ] Choosing A or B: A and B are big, C and D thin strips. Choosing C or D: the other way round. All four keep playing
+- [ ] Choosing A or B: A and B are big, C and D thin strips. Choosing C or D: all four the same medium size. All four keep playing
 - [ ] Hold B (cue) on A, press Menu while holding: A stops cueing, B does not start
 
 ## Pads
 - [ ] Xbox on the left pad: 1 long buzz. Xbox on the right pad: 2 long buzzes
 - [ ] Xbox again on one pad: the two swap sides; press it once more to swap back
-- [ ] Menu on the left pad: it plays C and the right pad plays D. View: A and B again. Same from the right pad
+- [ ] Menu on the left pad: it plays C, the right pad still plays B, and all four decks are the same medium size
+- [ ] Then View on the left pad: A and B are big again
 - [ ] Hold B (cue) on the right pad, press Menu on the left: B keeps cueing until you let go
 
 ## Deck A: left pad, press View

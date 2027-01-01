@@ -95,7 +95,7 @@ namespace PadDeck
             OnePad();
             DeckButtons();
             DeckView();
-            PadsTogether();
+            PadsApart();
             Safety();
             Flicks();
             Browser();
@@ -135,24 +135,29 @@ namespace PadDeck
             Check("both buzz on swap", string.Join(",", buzzes.ToArray()), "R1long,L2long");
         }
 
-        // The order the deck sizes were asked for in a log, e.g. "B- A+" (- thin strip, + big).
+        // The order the deck sizes were asked for in a log, e.g. "B- A+" (- thin strip, = medium, + big).
         // The letter is the deck the command is sent for: A stands for the pair A and B, B for C and D.
         static string Sizes(string log)
         {
             var all = new List<string>();
             foreach (var t in log.Split(' '))
                 if (t.StartsWith("+") && t.EndsWith(":sizeMicro")) all.Add(t[1] + "-");
+                else if (t.StartsWith("+") && t.EndsWith(":sizeMedium")) all.Add(t[1] + "=");
                 else if (t.StartsWith("+") && t.EndsWith(":sizeBig")) all.Add(t[1] + "+");
             return string.Join(" ", all.ToArray());
         }
 
         static void DeckView()
         {
-            const string AB = "B- A+", CD = "A- B+";
+            const string AB = "B- A+", All = "A= B=";
             Fresh();
-            Check("view: left Menu shows C and D", Sizes(Click(left, Btn.Menu)), CD);
+            Check("view: left View shows A and B", Sizes(Click(left, Btn.View)), AB);
+            Check("view: left on C, right on B: all medium", Sizes(Click(left, Btn.Menu)), All);
+            Check("view: right View, left still on C: all medium", Sizes(Click(right, Btn.View)), All);
+            Check("view: both on C and D: all medium", Sizes(Click(right, Btn.Menu)), All);
+            Check("view: left on A, right on D: all medium", Sizes(Click(left, Btn.View)), All);
             Check("view: playing does not send it again", Sizes(Click(right, Btn.A) + " " + Click(left, Btn.A) + " " + Click(right, Btn.A)), "");
-            Check("view: right View shows A and B", Sizes(Click(right, Btn.View)), AB);
+            Check("view: back on A and B: those are big", Sizes(Click(right, Btn.View)), AB);
             Check("view: the browser leaves it alone", Sizes(Click(left, Btn.Share) + " " + Click(left, Btn.Share)), "");
             Check("view: nothing stuck", cap.Open.Count, 0);
 
@@ -167,71 +172,63 @@ namespace PadDeck
 
             hub.Disconnect(right);
             Click(left, Btn.Share);
-            Check("view, one pad: LB + Menu shows C and D", Sizes(Click(left, Btn.LB | Btn.Menu)), CD);
+            Check("view, one pad: LB + Menu (D): all medium", Sizes(Click(left, Btn.LB | Btn.Menu)), All);
             Check("view, one pad: Menu shows A and B", Sizes(Click(left, Btn.Menu)), AB);
         }
 
-        // Two pads: a deck choice on either one moves both, A and B or C and D.
-        static void PadsTogether()
+        // Two pads: a deck choice moves only the pad it is made on.
+        static void PadsApart()
         {
             foreach (bool byLeft in new[] { true, false })
             {
                 Fresh();
                 Mapper one = byLeft ? left : right, other = byLeft ? right : left;
-                string who = byLeft ? "left" : "right", top = byLeft ? "B" : "A", bottom = byLeft ? "D" : "C";
-                string own = byLeft ? "C" : "D";
+                string who = byLeft ? "left" : "right", top = byLeft ? "B" : "A", own = byLeft ? "C" : "D";
+                string apart = byLeft ? "2,1" : "0,3";
                 var s = Click(one, Btn.Menu);
-                Check(who + " Menu: both on the bottom decks", left.Deck + "," + right.Deck, "2,3");
-                Check(who + " Menu: focus goes to its own deck only", Count(s, "+focus" + own) + "," + Count(s, "+focus" + bottom), "1,0");
+                Check(who + " Menu: only that pad moves", left.Deck + "," + right.Deck, apart);
+                Check(who + " Menu: focus goes to its deck", Count(s, "+focus" + own), 1);
                 Check(who + " Menu: only that pad buzzes", string.Join(",", buzzes.ToArray()), (byLeft ? "L" : "R") + "2short");
-                Check(who + " Menu: the other pad plays " + bottom, Count(Click(other, Btn.A), "+" + bottom + ":play"), 1);
+                Check(who + " Menu: it plays " + own, Count(Click(one, Btn.A), "+" + own + ":play"), 1);
+                Check(who + " Menu: the other pad still plays " + top, Count(Click(other, Btn.A), "+" + top + ":play"), 1);
                 Click(one, Btn.Menu);
-                Check(who + " Menu again: still the bottom decks", left.Deck + "," + right.Deck, "2,3");
+                Check(who + " Menu again: no change", left.Deck + "," + right.Deck, apart);
+                Click(other, Btn.Menu);
+                Check("then the other pad's Menu: both on the bottom decks", left.Deck + "," + right.Deck, "2,3");
                 Click(one, Btn.View);
-                Check(who + " View: both back on top", left.Deck + "," + right.Deck, "0,1");
-                Check(who + " View: the other pad plays " + top, Count(Click(other, Btn.A), "+" + top + ":play"), 1);
+                Click(other, Btn.View);
+                Check("View on each: both back on top", left.Deck + "," + right.Deck, "0,1");
 
                 Step(other, P(Btn.B));
                 s = Click(one, Btn.Menu);
                 Check(who + " Menu: a cue held on the other pad goes on", Count(s, "-" + top + ":cue") + "," + cap.Open.Contains(top + ":cue"), "0,True");
-                Check("and does not start on " + bottom, Hold(other, P(Btn.B), 200), "");
-                Check("and ends on " + top + " when let go", Step(other, P()), "-" + top + ":cue");
+                Check("and ends when let go", Step(other, P()), "-" + top + ":cue");
                 Check("nothing stuck", cap.Open.Count, 0);
 
-                Click(one, Btn.View);
-                var push = P(0, 0, 0, 32767, 0);
-                Step(other, push);
-                Click(one, Btn.Menu);
-                Check("a stick held on the other pad does not jump " + bottom, Hold(other, push, 200), "");
-
-                // View + Menu for the browser takes back both moves.
+                // View + Menu for the browser takes back the move, and leaves the other pad alone.
                 Fresh();
-                one = byLeft ? left : right; other = byLeft ? right : left;
+                one = byLeft ? left : right;
                 hub.ShareAvailable = false;
                 Step(one, P(Btn.Menu));
                 Step(one, P(Btn.Menu | Btn.View));
-                Check(who + " chord puts both pads back", left.Deck + "," + right.Deck + "," + hub.Browsing, "0,1,True");
+                Check(who + " chord puts the pad back", left.Deck + "," + right.Deck + "," + hub.Browsing, "0,1,True");
                 Step(one, P());
             }
 
-            // The other pad changes the row between the two presses of the chord.
+            // The other pad moves between the two presses of the chord: it stays there.
             Fresh();
             hub.ShareAvailable = false;
             Step(left, P(Btn.Menu));
-            Click(right, Btn.View);
+            Click(right, Btn.Menu);
             Step(left, P(Btn.Menu | Btn.View));
-            Check("chord after the other pad moved back", left.Deck + "," + right.Deck + "," + hub.Browsing, "0,1,True");
-
-            // Rows can differ after a pad drops out and returns: the next choice lines them up.
-            Fresh();
-            right.Bottom = true;
-            Click(left, Btn.View);
-            Check("uneven pads line up", left.Deck + "," + right.Deck, "0,1");
+            Check("chord after the other pad moved", left.Deck + "," + right.Deck + "," + hub.Browsing, "0,3,True");
 
             // A pad without a side is left alone.
             Fresh();
             hub.Disconnect(right);
             var t = hub.Connect(); Step(t, P());
+            t.Bottom = true;
+            Check("an unclaimed pad does not count for the view", Sizes(Click(left, Btn.View)), "B- A+");
             Click(left, Btn.Menu);
             Check("an unclaimed pad stays unclaimed", left.Deck + "," + t.Side, "2,None");
         }

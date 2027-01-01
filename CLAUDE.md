@@ -20,7 +20,7 @@ pad -> Host loop (Windows.cs: XInput + Devices.cs Raw Input  |  portable/Host.cs
 - `Actions` in `Actions.cs` pairs each key with a Traktor command ID. Both the MIDI sender and `Tsi.Build` come from it.
 - Channels 9-12 are decks A-D, 13 is global/browser.
 - With one pad, View/Menu pick deck A/B. While two pads are connected, they pick the top/bottom deck
-  on each pad's own side, for both pads at once (A and B, or C and D). If one disconnects, the other goes back to one-pad behaviour.
+  on that pad's own side; the other pad stays where it is. If one disconnects, the other goes back to one-pad behaviour.
 - Browser mode and its folder/track focus belong to the `Hub`: both pads are always in the same mode.
 - `WebUi.cs` / `Http.cs` / `ui/index.html` are the web UI (localhost:8765). HTTP threads only queue commands and read
   published text; `WebUi.Tick` (called once per host loop) runs them. Remaps live in `Keymap` (`Rebind`, `Overrides`)
